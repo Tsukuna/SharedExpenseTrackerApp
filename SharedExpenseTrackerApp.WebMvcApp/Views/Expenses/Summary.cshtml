@@ -1,15 +1,17 @@
 @using SharedExpenseTrackerApp.Domain.Models.Expense
 @{
-    ViewData["Title"] = "Unpaid Summary";
+    ViewData["Title"] = "Summary";
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var unpaidExpenses = ViewData["UnpaidExpenses"] as List<ExpenseRespModel> ?? new();
-    long listId = (long)(ViewData["ListId"] ?? 0L);
-    long groupId = (long)(ViewData["GroupId"] ?? 0L);
-    int unpaidCount = (int)(ViewData["UnpaidCount"] ?? 0);
-    int unpaidAmount = (int)(ViewData["UnpaidAmount"] ?? 0);
-    int paidCount = (int)(ViewData["PaidCount"] ?? 0);
-    int paidAmount = (int)(ViewData["PaidAmount"] ?? 0);
-    int totalAmount = (int)(ViewData["TotalAmount"] ?? 0);
+    var expenses        = ViewData["Expenses"] as List<SharedExpenseRespModel> ?? new();
+    long listId         = (long)(ViewData["ListId"] ?? 0L);
+    long groupId        = (long)(ViewData["GroupId"] ?? 0L);
+    long currentUserId  = (long)(ViewData["CurrentUserId"] ?? 0L);
+    int totalCount      = (int)(ViewData["TotalExpenseCount"] ?? 0);
+    decimal totalAmount = (decimal)(ViewData["TotalAmount"] ?? 0m);
+    int remainingCount  = (int)(ViewData["RemainingShareCount"] ?? 0);
+    decimal remaining   = (decimal)(ViewData["RemainingAmount"] ?? 0m);
+    decimal settled     = (decimal)(ViewData["SettledAmount"] ?? 0m);
+    int settledCount    = (int)(ViewData["SettledCount"] ?? 0);
 }
 
 <div class="mx-auto max-w-5xl px-4 py-8">
@@ -23,68 +25,186 @@
         Back to @ViewData["ListName"]
     </a>
 
-    <h1 class="text-2xl font-bold text-slate-900 mb-8">Expense Summary — <span class="text-brand-600">@ViewData["ListName"]</span></h1>
+    <h1 class="text-2xl font-bold text-slate-900 mb-8">
+        Summary — <span class="text-brand-600">@ViewData["ListName"]</span>
+    </h1>
 
     <!-- Stat cards -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Unpaid</p>
-            <p class="text-3xl font-bold text-red-500">@unpaidAmount.ToString("N0") <span class="text-lg">ks</span></p>
-            <p class="mt-1 text-sm text-slate-500">@unpaidCount item(s)</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Remaining</p>
+            <p class="text-3xl font-bold text-red-500">@remaining.ToString("N0") <span class="text-lg">ks</span></p>
+            <p class="mt-1 text-sm text-slate-500">@remainingCount share(s) unsettled</p>
         </div>
         <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Paid</p>
-            <p class="text-3xl font-bold text-emerald-500">@paidAmount.ToString("N0") <span class="text-lg">ks</span></p>
-            <p class="mt-1 text-sm text-slate-500">@paidCount item(s)</p>
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Settled</p>
+            <p class="text-3xl font-bold text-emerald-500">@settled.ToString("N0") <span class="text-lg">ks</span></p>
+            <p class="mt-1 text-sm text-slate-500">@settledCount share(s) settled</p>
         </div>
         <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
             <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Total</p>
             <p class="text-3xl font-bold text-slate-700">@totalAmount.ToString("N0") <span class="text-lg">ks</span></p>
-            <p class="mt-1 text-sm text-slate-500">@(unpaidCount + paidCount) item(s)</p>
+            <p class="mt-1 text-sm text-slate-500">@totalCount expense(s)</p>
         </div>
     </div>
 
     <div class="grid gap-6 lg:grid-cols-2">
         <!-- Chart -->
         <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-6">
-            <h2 class="text-base font-semibold text-slate-800 mb-4">Paid vs Unpaid (Amount)</h2>
+            <h2 class="text-base font-semibold text-slate-800 mb-4">Settled vs Remaining (Amount)</h2>
             <div id="expense-chart"></div>
         </div>
 
-        <!-- Unpaid List -->
-        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100">
-                <h2 class="text-base font-semibold text-slate-800">Unpaid Expenses</h2>
+        <!-- Member Summary Card -->
+        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            @{
+                var memberRemainingSummaries = expenses
+                    .SelectMany(e => e.ShareRecords
+                        .Where(r => string.Equals(r.Status, "Remaining", StringComparison.OrdinalIgnoreCase))
+                        .Select(r => new { Expense = e, Record = r }))
+                    .GroupBy(x => new { x.Record.UserId, x.Record.UserFullName })
+                    .Select(g => new
+                    {
+                        UserId = g.Key.UserId,
+                        UserFullName = g.Key.UserFullName,
+                        TotalRemaining = g.Sum(x => x.Record.Amount),
+                        ExpenseCount = g.Count(),
+                        Items = g.Select(x => new {
+                            ExpenseName = x.Expense.Name,
+                            PaidBy = x.Expense.PaidByUserName,
+                            Amount = x.Record.Amount
+                        }).ToList()
+                    })
+                    .OrderByDescending(m => m.TotalRemaining)
+                    .ThenBy(m => m.UserFullName)
+                    .ToList();
+
+                var fullySettledMembers = expenses
+                    .SelectMany(e => e.ShareRecords)
+                    .GroupBy(r => new { r.UserId, r.UserFullName })
+                    .Where(g => !memberRemainingSummaries.Any(m => m.UserId == g.Key.UserId))
+                    .Select(g => g.Key.UserFullName)
+                    .Distinct()
+                    .OrderBy(name => name)
+                    .ToList();
+
+                Func<string, string> getInitials = (name) => {
+                    if (string.IsNullOrWhiteSpace(name)) return "?";
+                    var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper();
+                    return (parts[0][0].ToString() + parts[parts.Length - 1][0].ToString()).ToUpper();
+                };
+            }
+
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-800">Member Summary</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Remaining balance by member</p>
+                </div>
+                @if (memberRemainingSummaries.Any())
+                {
+                    <span class="rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-xs font-semibold text-red-600">
+                        @memberRemainingSummaries.Count member@(memberRemainingSummaries.Count > 1 ? "s" : "") owing
+                    </span>
+                }
             </div>
-            @if (!unpaidExpenses.Any())
+
+            @if (!memberRemainingSummaries.Any())
             {
-                <div class="flex flex-col items-center justify-center py-12 text-center px-4">
+                <div class="flex flex-col items-center justify-center py-12 text-center px-4 my-auto">
                     <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                     </div>
                     <p class="text-sm font-semibold text-slate-700">All caught up!</p>
-                    <p class="text-sm text-slate-400">No unpaid expenses in this list.</p>
+                    <p class="text-sm text-slate-400">All members have settled their shares in this list.</p>
                 </div>
             }
             else
             {
-                <ul class="divide-y divide-slate-100">
-                    @foreach (var e in unpaidExpenses)
+                <div class="divide-y divide-slate-100">
+                    @foreach (var m in memberRemainingSummaries)
                     {
-                        <li class="flex items-center justify-between px-5 py-3.5">
-                            <div>
-                                <p class="text-sm font-medium text-slate-800">@e.Name</p>
-                                @if (!string.IsNullOrEmpty(e.Note))
-                                {
-                                    <p class="text-xs text-slate-400">@e.Note</p>
-                                }
+                        var initials = getInitials(m.UserFullName);
+                        <details class="group select-none">
+                            <summary class="flex items-center justify-between px-5 py-3.5 cursor-pointer hover:bg-slate-50 transition-colors list-none">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200 shadow-xs">
+                                        @initials
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-sm font-semibold text-slate-800">@m.UserFullName</span>
+                                            @if (m.UserId == currentUserId)
+                                            {
+                                                <span class="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700 border border-brand-200">You</span>
+                                            }
+                                        </div>
+                                        <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
+                                            <span>@m.ExpenseCount unsettled share@(m.ExpenseCount > 1 ? "s" : "")</span>
+                                            <span class="text-slate-300">&bull;</span>
+                                            <span class="text-brand-600 inline-flex items-center gap-0.5 font-medium hover:underline text-[11px]">
+                                                Details
+                                                <svg class="h-3 w-3 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </span>
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-base font-bold text-red-500">@m.TotalRemaining.ToString("N0") <span class="text-xs font-semibold">ks</span></span>
+                                </div>
+                            </summary>
+
+                            <!-- Breakdown of expenses for this member -->
+                            <div class="bg-slate-50/70 border-t border-slate-100 px-5 py-3 space-y-2">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Expense Breakdown</p>
+                                <div class="space-y-1.5">
+                                    @foreach (var item in m.Items)
+                                    {
+                                        <div class="flex items-center justify-between text-xs py-1.5 px-3 rounded-xl bg-white border border-slate-200/70 shadow-xs">
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-medium text-slate-800">@item.ExpenseName</span>
+                                                <span class="text-[11px] text-slate-400">(paid by @item.PaidBy)</span>
+                                            </div>
+                                            <span class="font-bold text-red-500">@item.Amount.ToString("N0") ks</span>
+                                        </div>
+                                    }
+                                </div>
                             </div>
-                            <span class="text-sm font-bold text-red-500">@e.Amount.ToString("N0") ks</span>
-                        </li>
+                        </details>
                     }
-                </ul>
+                </div>
+            }
+
+            @if (fullySettledMembers.Any())
+            {
+                <details class="border-t border-slate-200 group/settled bg-slate-50/40 select-none mt-auto">
+                    <summary class="flex items-center justify-between px-5 py-2.5 cursor-pointer hover:bg-slate-100/60 transition-colors list-none text-xs font-semibold text-slate-500">
+                        <span class="flex items-center gap-1.5 text-emerald-700">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            @fullySettledMembers.Count member@(fullySettledMembers.Count > 1 ? "s" : "") fully settled
+                        </span>
+                        <svg class="h-3.5 w-3.5 text-slate-400 transition-transform group-open/settled:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </summary>
+                    <div class="divide-y divide-slate-100 bg-white">
+                        @foreach (var name in fullySettledMembers)
+                        {
+                            <div class="flex items-center justify-between px-5 py-2.5 text-xs">
+                                <span class="font-medium text-slate-700">@name</span>
+                                <span class="inline-flex items-center gap-1 font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
+                                    0 ks &bull; Settled
+                                </span>
+                            </div>
+                        }
+                    </div>
+                </details>
             }
         </div>
     </div>
@@ -95,6 +215,17 @@
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script src="~/js/charts.js" asp-append-version="true"></script>
 <script>
-    initExpenseChart('expense-chart', @paidAmount, @unpaidAmount);
+    initExpenseChart('expense-chart', @settled.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), @remaining.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+
+    // ── SignalR: join list group & register current user ───────────────────────
+    window._signalRConfig = { groupId: @groupId, listId: @listId, currentUserId: @currentUserId };
+    if (typeof window.joinSignalRListGroup === 'function') {
+        window.joinSignalRListGroup(@groupId, @listId);
+    }
+
+    // Real-time update: reload summary when a settlement is broadcast
+    window.addEventListener('expense:settled', function () {
+        location.reload();
+    });
 </script>
 }

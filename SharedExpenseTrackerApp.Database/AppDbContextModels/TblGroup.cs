@@ -17,7 +17,7 @@ public partial class TblGroup
 
     public virtual TblUser CreatedUser { get; set; } = null!;
 
-    public virtual ICollection<TblExpense> TblExpenses { get; set; } = new List<TblExpense>();
+    public virtual ICollection<TblExpenseList> TblExpenseLists { get; set; } = new List<TblExpenseList>();
 
     public virtual ICollection<TblGroupMember> TblGroupMembers { get; set; } = new List<TblGroupMember>();
 }

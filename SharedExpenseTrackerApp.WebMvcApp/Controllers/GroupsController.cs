@@ -107,4 +107,19 @@ public class GroupsController : Controller
 
         return View();
     }
+
+    // ─── GET /Groups/Members?groupId={groupId} (Axios JSON) ──────────────────
+    [HttpGet]
+    public async Task<IActionResult> Members([FromQuery] long groupId)
+    {
+        if (groupId <= 0)
+            return BadRequest(new { message = "Invalid group ID." });
+
+        var result = await _groupService.GetGroupMembersAsync(groupId, CurrentUserId);
+
+        if (!result.IsSuccess)
+            return BadRequest(new { message = result.Message });
+
+        return Ok(result.Data);
+    }
 }

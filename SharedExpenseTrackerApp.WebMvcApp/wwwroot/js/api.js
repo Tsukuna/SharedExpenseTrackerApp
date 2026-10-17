@@ -1,8 +1,3 @@
-/**
- * api.js — Centralised Axios wrappers for all MVC action endpoints.
- * All mutating calls (create, update, delete, toggle) go through Axios (JSON).
- * Data retrieval is handled server-side via ViewData.
- */
 
 // ── Axios instance ────────────────────────────────────────────────────────────
 const _http = axios.create({
@@ -24,7 +19,6 @@ _http.interceptors.request.use(config => {
 _http.interceptors.response.use(
     res => res,
     err => {
-        // Let the caller handle it; they can call showToast themselves
         return Promise.reject(err);
     }
 );
@@ -49,13 +43,49 @@ const api = {
         return _http.post('/Lists/Delete', { listId, groupId });
     },
 
-    // ── Expenses ──────────────────────────────────────────────────────────────
-    createExpense(listId, groupId, name, amount, note = null) {
-        return _http.post('/Expenses/Create', { listId, groupId, name, amount, note });
+    // ── Expenses (Shared Expense with Split Logic) ────────────────────────────
+
+    /**
+     * Create a shared expense.
+     * @param {number} listId
+     * @param {number} groupId
+     * @param {string} name
+     * @param {string|null} description
+     * @param {number} amount  - total cost
+     * @param {number} paidByUserId - who paid upfront
+     * @param {number[]|null} shareAmongUserIds - null = all group members
+     * @param {boolean} excludePayerFromShare - payer treats others, not included in split
+     */
+    createExpense(listId, groupId, name, description, amount, paidByUserId, shareAmongUserIds = null, excludePayerFromShare = false) {
+        return _http.post('/Expenses/Create', {
+            listId,
+            groupId,
+            name,
+            description,
+            amount,
+            paidByUserId,
+            shareAmongUserIds,
+            excludePayerFromShare
+        });
     },
 
-    togglePaid(expenseId, listId, groupId, isPaid) {
-        return _http.post('/Expenses/TogglePaid', { expenseId, listId, groupId, isPaid });
+    /**
+     * Confirm that a member has settled their share in cash.
+     * Only the original payer or group admin can call this.
+     * @param {number} shareRecordId
+     * @param {number} listId
+     * @param {number} groupId
+     */
+    settleShare(shareRecordId, listId, groupId) {
+        return _http.post('/Expenses/Settle', { shareRecordId, listId, groupId });
+    },
+
+    /**
+     * Get group members (for "Paid By" and "Share Among" selectors).
+     * @param {number} groupId
+     */
+    getGroupMembers(groupId) {
+        return _http.get(`/Groups/Members?groupId=${groupId}`);
     }
 };
 
@@ -71,14 +101,14 @@ function showToast(message, type = 'info') {
 
     const colours = {
         success: 'bg-emerald-600',
-        error: 'bg-red-600',
-        info: 'bg-brand-600'
+        error:   'bg-red-600',
+        info:    'bg-brand-600'
     };
 
     const icons = {
         success: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />',
-        error: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />',
-        info: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'
+        error:   '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />',
+        info:    '<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'
     };
 
     const toast = document.createElement('div');
@@ -92,13 +122,11 @@ function showToast(message, type = 'info') {
 
     container.appendChild(toast);
 
-    // Animate in
     requestAnimationFrame(() => {
         toast.classList.remove('translate-x-2', 'opacity-0');
         toast.classList.add('translate-x-0', 'opacity-100');
     });
 
-    // Remove after 3s
     setTimeout(() => {
         toast.classList.add('opacity-0', 'translate-x-2');
         toast.addEventListener('transitionend', () => toast.remove());

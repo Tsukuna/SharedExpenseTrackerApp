@@ -64,6 +64,10 @@ public class AuthService : IAuthService
                 return Result<string>.ValidationError("Phone number is required.");
             if (string.IsNullOrWhiteSpace(request.Password))
                 return Result<string>.ValidationError("Password is required.");
+            if (string.IsNullOrWhiteSpace(request.ConfirmPassword))
+                return Result<string>.ValidationError("Confirm password is required.");
+            if (request.Password != request.ConfirmPassword)
+                return Result<string>.ValidationError("Passwords do not match.");
 
             var exists = await _dbContext.TblUsers
                 .AsNoTracking()
@@ -115,6 +119,38 @@ public class AuthService : IAuthService
         catch (Exception ex)
         {
             return Result<UserProfileRespModel>.SystemError($"An error occurred: {ex.Message}");
+        }
+    }
+
+    public async Task<Result<string>> ForgotPasswordAsync(ForgotPasswordReqModel request, CancellationToken ct = default)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.PhoneNumber))
+                return Result<string>.ValidationError("Phone number is required.");
+            if (string.IsNullOrWhiteSpace(request.NewPassword))
+                return Result<string>.ValidationError("New password is required.");
+            if (string.IsNullOrWhiteSpace(request.ConfirmPassword))
+                return Result<string>.ValidationError("Confirm password is required.");
+            if (request.NewPassword != request.ConfirmPassword)
+                return Result<string>.ValidationError("Passwords do not match.");
+            if (request.NewPassword.Length < 6)
+                return Result<string>.ValidationError("Password must be at least 6 characters.");
+
+            var user = await _dbContext.TblUsers
+                .FirstOrDefaultAsync(u => u.PhoneNumber == request.PhoneNumber, ct);
+
+            if (user is null)
+                return Result<string>.NotFound("No account found with that phone number.");
+
+            user.Password = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+            await _dbContext.SaveChangesAsync(ct);
+
+            return Result<string>.Success("Password has been reset successfully. Please sign in with your new password.");
+        }
+        catch (Exception ex)
+        {
+            return Result<string>.SystemError($"An error occurred: {ex.Message}");
         }
     }
 

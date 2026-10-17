@@ -20,5 +20,5 @@ public class ExpenseListDetailRespModel
     public bool IsDefault { get; set; }
     public long CreatedUserId { get; set; }
     public DateTime CreatedAt { get; set; }
-    public List<ExpenseRespModel> Expenses { get; set; } = new();
+    public List<SharedExpenseRespModel> Expenses { get; set; } = new();
 }

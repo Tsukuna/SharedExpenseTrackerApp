@@ -15,11 +15,17 @@ public partial class TblUser
 
     public DateTime CreatedAt { get; set; }
 
-    public virtual ICollection<TblExpenseDetail> TblExpenseDetails { get; set; } = new List<TblExpenseDetail>();
-
-    public virtual ICollection<TblExpense> TblExpenses { get; set; } = new List<TblExpense>();
+    public virtual ICollection<TblExpenseList> TblExpenseLists { get; set; } = new List<TblExpenseList>();
 
     public virtual ICollection<TblGroupMember> TblGroupMembers { get; set; } = new List<TblGroupMember>();
 
     public virtual ICollection<TblGroup> TblGroups { get; set; } = new List<TblGroup>();
+
+    public virtual ICollection<TblShareRecord> TblShareRecordConfirmedByUsers { get; set; } = new List<TblShareRecord>();
+
+    public virtual ICollection<TblShareRecord> TblShareRecordUsers { get; set; } = new List<TblShareRecord>();
+
+    public virtual ICollection<TblSharedExpense> TblSharedExpenseCreatedUsers { get; set; } = new List<TblSharedExpense>();
+
+    public virtual ICollection<TblSharedExpense> TblSharedExpensePaidByUsers { get; set; } = new List<TblSharedExpense>();
 }

@@ -72,6 +72,26 @@
                             </div>
                         </div>
 
+                        <!-- Confirm Password -->
+                        <div>
+                            <label for="confirmPassword" class="block text-sm font-medium text-slate-700 mb-1.5">Confirm password</label>
+                            <div class="relative">
+                                <input id="confirmPassword" name="confirmPassword" type="password" required autocomplete="new-password"
+                                       placeholder="Re-enter your password"
+                                       class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400
+                                              focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all pr-11" />
+                                <button type="button" id="toggle-confirm-password" aria-label="Toggle confirm password"
+                                        class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <!-- Client-side mismatch hint -->
+                            <p id="confirm-pwd-hint" class="mt-1.5 hidden text-xs text-red-600">Passwords do not match.</p>
+                        </div>
+
                         <button id="register-btn" type="submit"
                                 class="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white shadow-sm
                                        hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2
@@ -93,14 +113,44 @@
 
 @section scripts {
 <script>
+    // Toggle password visibility
     document.getElementById('toggle-password').addEventListener('click', function () {
         const p = document.getElementById('password');
         p.type = p.type === 'password' ? 'text' : 'password';
     });
-    document.getElementById('register-form').addEventListener('submit', function () {
+
+    // Toggle confirm password visibility
+    document.getElementById('toggle-confirm-password').addEventListener('click', function () {
+        const p = document.getElementById('confirmPassword');
+        p.type = p.type === 'password' ? 'text' : 'password';
+    });
+
+    // Live confirm-password match check
+    const pwdInput     = document.getElementById('password');
+    const confirmInput = document.getElementById('confirmPassword');
+    const hint         = document.getElementById('confirm-pwd-hint');
+
+    function checkMatch() {
+        const mismatch = confirmInput.value.length > 0 && pwdInput.value !== confirmInput.value;
+        hint.classList.toggle('hidden', !mismatch);
+        confirmInput.classList.toggle('border-red-400', mismatch);
+        confirmInput.classList.toggle('border-slate-300', !mismatch);
+    }
+    pwdInput.addEventListener('input', checkMatch);
+    confirmInput.addEventListener('input', checkMatch);
+
+    // Prevent submit if mismatch
+    document.getElementById('register-form').addEventListener('submit', function (e) {
+        if (pwdInput.value !== confirmInput.value) {
+            e.preventDefault();
+            hint.classList.remove('hidden');
+            confirmInput.focus();
+            return;
+        }
         const btn = document.getElementById('register-btn');
         btn.disabled = true;
         btn.textContent = 'Creating account…';
     });
 </script>
 }
+

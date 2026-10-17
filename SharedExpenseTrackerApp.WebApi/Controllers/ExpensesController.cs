@@ -21,13 +21,15 @@ public class ExpensesController : BaseController
     private long GetUserId() =>
         long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    /// <summary>Add a shared expense to a list. Auto-calculates equal shares and generates share records.</summary>
     [HttpPost("lists/{listId}/expenses")]
-    public async Task<IActionResult> AddExpense(long listId, [FromBody] CreateExpenseReqModel request, CancellationToken ct)
+    public async Task<IActionResult> AddExpense(long listId, [FromBody] CreateSharedExpenseReqModel request, CancellationToken ct)
     {
-        var result = await _expenseService.AddExpenseAsync(listId, GetUserId(), request, ct);
+        var result = await _expenseService.AddSharedExpenseAsync(listId, GetUserId(), request, ct);
         return Execute(result);
     }
 
+    /// <summary>Get all shared expenses in a list (with share records per participant).</summary>
     [HttpGet("lists/{listId}/expenses")]
     public async Task<IActionResult> GetExpenses(long listId, CancellationToken ct)
     {
@@ -35,17 +37,23 @@ public class ExpensesController : BaseController
         return Execute(result);
     }
 
-    [HttpPatch("expenses/{expenseId}/paid")]
-    public async Task<IActionResult> TogglePaid(long expenseId, [FromBody] TogglePaidReqModel request, CancellationToken ct)
+    /// <summary>
+    /// Confirm cash settlement for a share record.
+    /// Only the original payer or group admin can confirm.
+    /// Changes status: REMAINING → SETTLED.
+    /// </summary>
+    [HttpPatch("share-records/{shareRecordId}/settle")]
+    public async Task<IActionResult> SettleShare(long shareRecordId, CancellationToken ct)
     {
-        var result = await _expenseService.TogglePaidAsync(expenseId, GetUserId(), request, ct);
+        var result = await _expenseService.SettleShareAsync(shareRecordId, GetUserId(), ct);
         return Execute(result);
     }
 
+    /// <summary>Get expense summary (total amounts, remaining shares) for a list.</summary>
     [HttpGet("lists/{listId}/expenses/summary")]
-    public async Task<IActionResult> GetUnpaidSummary(long listId, CancellationToken ct)
+    public async Task<IActionResult> GetSummary(long listId, CancellationToken ct)
     {
-        var result = await _expenseService.GetUnpaidSummaryAsync(listId, GetUserId(), ct);
+        var result = await _expenseService.GetSummaryAsync(listId, GetUserId(), ct);
         return Execute(result);
     }
 }

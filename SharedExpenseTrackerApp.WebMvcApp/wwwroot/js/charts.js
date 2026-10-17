@@ -1,6 +1,3 @@
-/**
- * charts.js — ApexCharts helpers for the Expense Summary page.
- */
 
 /**
  * Initialise the paid/unpaid donut chart.

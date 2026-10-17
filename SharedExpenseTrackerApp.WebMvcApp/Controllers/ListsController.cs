@@ -65,22 +65,24 @@ public class ListsController : Controller
         }
 
         var list = result.Data!;
-        int unpaidCount = list.Expenses.Count(e => !e.IsPaid);
-        int unpaidTotal = list.Expenses.Where(e => !e.IsPaid).Sum(e => e.Amount);
+        // Count share records that are still REMAINING (not yet settled)
+        int remainingCount = list.Expenses
+            .SelectMany(e => e.ShareRecords)
+            .Count(r => string.Equals(r.Status, "Remaining", StringComparison.OrdinalIgnoreCase));
 
-        ViewData["Title"] = list.Name;
-        ViewData["FullName"] = HttpContext.Session.GetFullName();
+        ViewData["Title"]         = list.Name;
+        ViewData["FullName"]      = HttpContext.Session.GetFullName();
         ViewData["CurrentUserId"] = CurrentUserId;
-        ViewData["ListId"] = list.Id;
-        ViewData["ListName"] = list.Name;
-        ViewData["GroupId"] = list.GroupId;
-        ViewData["IsDefault"] = list.IsDefault;
-        ViewData["Expenses"] = list.Expenses;
-        ViewData["UnpaidCount"] = unpaidCount;
-        ViewData["UnpaidTotal"] = unpaidTotal;
+        ViewData["ListId"]        = list.Id;
+        ViewData["ListName"]      = list.Name;
+        ViewData["GroupId"]       = list.GroupId;
+        ViewData["IsDefault"]     = list.IsDefault;
+        ViewData["Expenses"]      = list.Expenses;
+        ViewData["UnpaidCount"]   = remainingCount;   // kept key name for nav badge compatibility
 
         return View();
     }
+
 
     // ─── GET /Lists/Edit/{listId} ────────────────────────────────────────────
     public async Task<IActionResult> Edit(long id)

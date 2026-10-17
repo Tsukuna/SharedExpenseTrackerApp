@@ -62,13 +62,14 @@ public class AuthController : Controller
     // ─── POST /Auth/Register ─────────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(string fullName, string phoneNumber, string password)
+    public async Task<IActionResult> Register(string fullName, string phoneNumber, string password, string confirmPassword)
     {
         var result = await _authService.RegisterAsync(new RegisterReqModel
         {
             FullName = fullName,
             PhoneNumber = phoneNumber,
-            Password = password
+            Password = password,
+            ConfirmPassword = confirmPassword
         });
 
         if (!result.IsSuccess)
@@ -79,7 +80,39 @@ public class AuthController : Controller
             return View();
         }
 
-        ViewData["Success"] = "Registration successful! Please log in.";
+        TempData["Success"] = "Registration successful! Please sign in.";
+        return RedirectToAction("Login");
+    }
+
+    // ─── GET /Auth/ForgotPassword ─────────────────────────────────────────────
+    public IActionResult ForgotPassword()
+    {
+        if (HttpContext.Session.IsAuthenticated())
+            return RedirectToAction("Index", "Groups");
+
+        return View();
+    }
+
+    // ─── POST /Auth/ForgotPassword ────────────────────────────────────────────
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForgotPassword(string phoneNumber, string newPassword, string confirmPassword)
+    {
+        var result = await _authService.ForgotPasswordAsync(new ForgotPasswordReqModel
+        {
+            PhoneNumber = phoneNumber,
+            NewPassword = newPassword,
+            ConfirmPassword = confirmPassword
+        });
+
+        if (!result.IsSuccess)
+        {
+            ViewData["Error"] = result.Message;
+            ViewData["PhoneNumber"] = phoneNumber;
+            return View();
+        }
+
+        TempData["Success"] = result.Data;
         return RedirectToAction("Login");
     }
 
@@ -92,3 +125,4 @@ public class AuthController : Controller
         return RedirectToAction("Login");
     }
 }
+
