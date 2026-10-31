@@ -77,6 +77,8 @@ public class ListsController : Controller
         ViewData["ListName"]      = list.Name;
         ViewData["GroupId"]       = list.GroupId;
         ViewData["IsDefault"]     = list.IsDefault;
+        ViewData["CreatedUserId"] = list.CreatedUserId;
+        ViewData["IsCreator"]     = list.CreatedUserId == CurrentUserId;
         ViewData["Expenses"]      = list.Expenses;
         ViewData["UnpaidCount"]   = remainingCount;   // kept key name for nav badge compatibility
 
@@ -91,12 +93,20 @@ public class ListsController : Controller
         if (!result.IsSuccess)
             return RedirectToAction("Index", "Groups");
 
+        if (result.Data!.CreatedUserId != CurrentUserId)
+        {
+            TempData["Error"] = "Only the creator of this list can edit it.";
+            return RedirectToAction("Details", new { id });
+        }
+
         ViewData["Title"] = "Edit List";
         ViewData["FullName"] = HttpContext.Session.GetFullName();
-        ViewData["ListId"] = result.Data!.Id;
+        ViewData["ListId"] = result.Data.Id;
         ViewData["ListName"] = result.Data.Name;
         ViewData["GroupId"] = result.Data.GroupId;
         ViewData["IsDefault"] = result.Data.IsDefault;
+        ViewData["CreatedUserId"] = result.Data.CreatedUserId;
+        ViewData["IsCreator"] = true;
         return View();
     }
 

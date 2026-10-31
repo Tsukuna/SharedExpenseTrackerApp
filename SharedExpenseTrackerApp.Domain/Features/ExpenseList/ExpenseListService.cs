@@ -191,7 +191,10 @@ public class ExpenseListService : IExpenseListService
             if (!isMember)
                 return Result<ExpenseListRespModel>.ValidationError("You are not a member of this group.");
 
-            list.Name = request.Name;
+            if (list.CreatedUserId != userId)
+                return Result<ExpenseListRespModel>.ValidationError("Only the creator of this list can edit it.");
+
+            list.Name = request.Name.Trim();
             await _dbContext.SaveChangesAsync(ct);
 
             return Result<ExpenseListRespModel>.Success(MapToRespModel(list), "Expense list updated successfully.");
@@ -223,6 +226,34 @@ public class ExpenseListService : IExpenseListService
 
             if (!isMember)
                 return Result<string>.ValidationError("You are not a member of this group.");
+
+            if (list.CreatedUserId != userId)
+                return Result<string>.ValidationError("Only the creator of this list can delete it.");
+
+            // Check if there are any unsettled (Remaining) share records in this list
+            var hasRemainingPayments = await _dbContext.TblShareRecords
+                .AsNoTracking()
+                .AnyAsync(r => r.SharedExpense.ExpenseListId == listId
+                               && (r.Status == ShareRecordStatus.Remaining || r.Status.ToUpper() == "REMAINING"), ct);
+
+            if (hasRemainingPayments)
+                return Result<string>.ValidationError("Cannot delete this list because there are still unsettled remaining payments.");
+
+            // Cleanly remove any related expenses and share records in this list
+            var expenses = await _dbContext.TblSharedExpenses
+                .Where(e => e.ExpenseListId == listId)
+                .Include(e => e.TblShareRecords)
+                .ToListAsync(ct);
+
+            if (expenses.Count > 0)
+            {
+                var shareRecords = expenses.SelectMany(e => e.TblShareRecords).ToList();
+                if (shareRecords.Count > 0)
+                {
+                    _dbContext.TblShareRecords.RemoveRange(shareRecords);
+                }
+                _dbContext.TblSharedExpenses.RemoveRange(expenses);
+            }
 
             _dbContext.TblExpenseLists.Remove(list);
             await _dbContext.SaveChangesAsync(ct);

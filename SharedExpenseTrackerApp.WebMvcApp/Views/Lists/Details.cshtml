@@ -10,6 +10,7 @@
     bool isDefault   = (bool)(ViewData["IsDefault"] ?? false);
     int remaining    = (int)(ViewData["UnpaidCount"] ?? 0);
     long currentUserId = (long)(ViewData["CurrentUserId"] ?? 0L);
+    bool isCreator   = (bool)(ViewData["IsCreator"] ?? false);
 }
 
 <div class="mx-auto max-w-6xl px-4 py-8">
@@ -48,7 +49,7 @@
                 </svg>
                 Summary
             </a>
-            @if (!isDefault)
+            @if (!isDefault && isCreator)
             {
                 <button id="edit-list-btn" onclick="openEditModal()"
                         class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
@@ -184,10 +185,14 @@
                                         <span class="status-badge rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-600">Remaining</span>
                                         @if (canSettle)
                                         {
-                                            <button class="settle-btn rounded-lg px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors disabled:opacity-60"
+                                            <button class="settle-btn inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 hover:shadow active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                                                     data-record-id="@record.Id"
-                                                    onclick="settleShare(this)">
-                                                Confirm Settled
+                                                    onclick="settleShare(this)"
+                                                    title="Confirm that this member has paid you back">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                                </svg>
+                                                <span>Confirm Settled</span>
                                             </button>
                                         }
                                     }
@@ -248,8 +253,8 @@
                     <input id="exp-exclude-payer" type="checkbox" class="h-4 w-4 rounded text-brand-600"
                            onchange="recalcShare()" />
                     <div>
-                        <label for="exp-exclude-payer" class="text-sm font-medium text-slate-700 cursor-pointer">Payer treats others</label>
-                        <p class="text-xs text-slate-500">When checked, the payer covers the entire bill as a treat — other members do not split or owe anything.</p>
+                        <label for="exp-exclude-payer" class="text-sm font-medium text-slate-700 cursor-pointer">Treats others</label>
+                        <p class="text-xs text-slate-500">When checked, it covers the entire bill as a treat.</p>
                     </div>
                 </div>
                 <!-- Share Among (Multi-select Dropdown) -->
@@ -314,6 +319,8 @@
     </div>
 </div>
 
+@if (!isDefault && isCreator)
+{
 <!-- ── Edit List Modal ───────────────────────────────────────────────────── -->
 <div id="edit-list-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4">
     <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden">
@@ -332,13 +339,14 @@
                 <input id="edit-list-name" type="text" value="@ViewData["ListName"]"
                        class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all" />
                 <button onclick="saveListEdit()"
-                        class="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 transition-all">
+                       class="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 transition-all">
                     Save
                 </button>
             </div>
         </div>
     </div>
 </div>
+}
 
 @section scripts {
 <script>
@@ -355,16 +363,21 @@
         loadMembersForModal();
     }
     function openEditModal() {
-        document.getElementById('edit-list-modal').classList.replace('hidden','flex');
+        const el = document.getElementById('edit-list-modal');
+        if (el) el.classList.replace('hidden','flex');
     }
     function closeModal(id) {
-        document.getElementById(id).classList.replace('flex','hidden');
+        const el = document.getElementById(id);
+        if (el) el.classList.replace('flex','hidden');
         if (id === 'add-expense-modal') closeShareDropdown();
     }
     ['add-expense-modal','edit-list-modal'].forEach(id => {
-        document.getElementById(id).addEventListener('click', function(e) {
-            if (e.target === this) closeModal(id);
-        });
+        const el = document.getElementById(id);
+        if (el) {
+            el.addEventListener('click', function(e) {
+                if (e.target === this) closeModal(id);
+            });
+        }
     });
 
     // ── Dropdown helpers for "Share Among" ─────────────────────────────────────
@@ -547,7 +560,14 @@
     // ── Settle Share (cash confirmed by payer) ────────────────────────────────
     async function settleShare(btn) {
         const recordId = parseInt(btn.dataset.recordId);
-        btn.disabled = true; btn.textContent = 'Confirming…';
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `
+            <svg class="animate-spin h-3.5 w-3.5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>Confirming…</span>`;
         try {
             await api.settleShare(recordId, LIST_ID, GROUP_ID);
             showToast('Settled!', 'success');
@@ -563,7 +583,8 @@
             }
         } catch(e) {
             showToast(e.response?.data?.message ?? 'Failed to confirm.', 'error');
-            btn.disabled = false; btn.textContent = 'Confirm Settled';
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
         }
     }
 

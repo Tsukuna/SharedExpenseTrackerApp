@@ -101,34 +101,56 @@ function showToast(message, type = 'info') {
 
     const colours = {
         success: 'bg-emerald-600',
-        error:   'bg-red-600',
-        info:    'bg-brand-600'
+        error: 'bg-red-600',
+        info: 'bg-brand-600'
     };
 
     const icons = {
         success: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />',
-        error:   '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />',
-        info:    '<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'
+        error: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />',
+        info: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />'
     };
 
     const toast = document.createElement('div');
-    toast.className = `pointer-events-auto flex items-center gap-3 rounded-xl ${colours[type]} px-4 py-3 text-sm font-medium text-white shadow-lg
-                       translate-x-2 opacity-0 transition-all duration-300`;
+    toast.className = `pointer-events-auto flex items-center justify-between gap-3 rounded-xl ${colours[type] || colours.info} px-4 py-3 text-sm font-medium text-white shadow-xl
+                       translate-x-4 opacity-0 transition-all duration-300 transform`;
     toast.innerHTML = `
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            ${icons[type]}
-        </svg>
-        <span>${message}</span>`;
+        <div class="flex items-center gap-2.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                ${icons[type] || icons.info}
+            </svg>
+            <span>${message}</span>
+        </div>
+        <button type="button" class="ml-2 text-white/80 hover:text-white transition-colors focus:outline-none cursor-pointer" aria-label="Close">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>`;
 
     container.appendChild(toast);
 
     requestAnimationFrame(() => {
-        toast.classList.remove('translate-x-2', 'opacity-0');
+        toast.classList.remove('translate-x-4', 'opacity-0');
         toast.classList.add('translate-x-0', 'opacity-100');
     });
 
-    setTimeout(() => {
-        toast.classList.add('opacity-0', 'translate-x-2');
-        toast.addEventListener('transitionend', () => toast.remove());
-    }, 3000);
+    let isDismissed = false;
+    const dismiss = () => {
+        if (isDismissed) return;
+        isDismissed = true;
+        toast.classList.remove('translate-x-0', 'opacity-100');
+        toast.classList.add('translate-x-4', 'opacity-0');
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.remove();
+            }
+        }, 320);
+    };
+
+    const closeBtn = toast.querySelector('button');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', dismiss);
+    }
+
+    setTimeout(dismiss, 3000);
 }
