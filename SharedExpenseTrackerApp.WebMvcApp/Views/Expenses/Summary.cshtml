@@ -1,6 +1,6 @@
 @using SharedExpenseTrackerApp.Domain.Models.Expense
 @{
-    ViewData["Title"] = "Summary";
+    ViewData["Title"] = "Summary — " + ViewData["ListName"];
     Layout = "~/Views/Shared/_Layout.cshtml";
     var expenses        = ViewData["Expenses"] as List<SharedExpenseRespModel> ?? new();
     long listId         = (long)(ViewData["ListId"] ?? 0L);
@@ -14,49 +14,74 @@
     int settledCount    = (int)(ViewData["SettledCount"] ?? 0);
 }
 
-<div class="mx-auto max-w-5xl px-4 py-8">
+<div class="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-10">
 
-    <!-- Back -->
+    <!-- Back link -->
     <a href="/Lists/Details/@listId"
-       class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-600 transition-colors mb-6">
+       class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-600 transition-colors mb-6">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
         Back to @ViewData["ListName"]
     </a>
 
-    <h1 class="text-2xl font-bold text-slate-900 mb-8">
-        Summary — <span class="text-brand-600">@ViewData["ListName"]</span>
-    </h1>
-
-    <!-- Stat cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Remaining</p>
-            <p class="text-3xl font-bold text-red-500">@remaining.ToString("N0") <span class="text-lg">ks</span></p>
-            @* <p class="mt-1 text-sm text-slate-500">@remainingCount share(s) unsettled</p> *@
-        </div>
-        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Settled</p>
-            <p class="text-3xl font-bold text-emerald-500">@settled.ToString("N0") <span class="text-lg">ks</span></p>
-            @* <p class="mt-1 text-sm text-slate-500">@settledCount share(s) settled</p> *@
-        </div>
-        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5">
-            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-1">Total</p>
-            <p class="text-3xl font-bold text-slate-700">@totalAmount.ToString("N0") <span class="text-lg">ks</span></p>
-            @* <p class="mt-1 text-sm text-slate-500">@totalCount expense(s)</p> *@
+    <!-- Header -->
+    <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                Financial Summary
+            </h1>
+            <p class="mt-1 text-sm text-slate-500">
+                Detailed settlement status and balance breakdown for <span class="font-semibold text-slate-800">@ViewData["ListName"]</span>
+            </p>
         </div>
     </div>
 
-    <div class="grid gap-6 lg:grid-cols-2">
+    <!-- Stat cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
+        <!-- Remaining -->
+        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 relative overflow-hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Remaining to Settle</span>
+                <span class="flex h-2.5 w-2.5 rounded-full bg-rose-500"></span>
+            </div>
+            <p class="text-3xl font-extrabold text-rose-600 tracking-tight">@remaining.ToString("N0") <span class="text-base font-semibold">MMK</span></p>
+            <p class="mt-2 text-xs text-slate-400">@remainingCount unsettled share@(remainingCount != 1 ? "s" : "")</p>
+        </div>
+
+        <!-- Settled -->
+        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 relative overflow-hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Total Settled</span>
+                <span class="flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+            </div>
+            <p class="text-3xl font-extrabold text-emerald-600 tracking-tight">@settled.ToString("N0") <span class="text-base font-semibold">MMK</span></p>
+            <p class="mt-2 text-xs text-slate-400">@settledCount settled share@(settledCount != 1 ? "s" : "")</p>
+        </div>
+
+        <!-- Total -->
+        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 relative overflow-hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total List Cost</span>
+                <span class="flex h-2.5 w-2.5 rounded-full bg-slate-400"></span>
+            </div>
+            <p class="text-3xl font-extrabold text-slate-800 tracking-tight">@totalAmount.ToString("N0") <span class="text-base font-semibold">MMK</span></p>
+            <p class="mt-2 text-xs text-slate-400">@totalCount recorded expense@(totalCount != 1 ? "s" : "")</p>
+        </div>
+    </div>
+
+    <div class="grid gap-8 lg:grid-cols-2">
         <!-- Chart -->
-        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-6">
-            <h2 class="text-base font-semibold text-slate-800 mb-4">Settled vs Remaining (Amount)</h2>
-            <div id="expense-chart"></div>
+        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 sm:p-7 flex flex-col justify-between">
+            <div>
+                <h2 class="text-base font-bold text-slate-900 tracking-tight mb-1">Settled vs Remaining</h2>
+                <p class="text-xs text-slate-400 mb-6">Proportion of settled shares in this list</p>
+            </div>
+            <div id="expense-chart" class="min-h-[280px] flex items-center justify-center"></div>
         </div>
 
         <!-- Member Summary Card -->
-        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
             @{
                 var memberRemainingSummaries = expenses
                     .SelectMany(e => e.ShareRecords
@@ -96,56 +121,56 @@
                 };
             }
 
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
                 <div>
-                    <h2 class="text-base font-semibold text-slate-800">Member Summary</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Remaining balance by member</p>
+                    <h2 class="text-base font-bold text-slate-900 tracking-tight">Member Balances</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Remaining unsettled amounts by member</p>
                 </div>
                 @if (memberRemainingSummaries.Any())
                 {
-                    <span class="rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-xs font-semibold text-red-600">
-                        @memberRemainingSummaries.Count member@(memberRemainingSummaries.Count > 1 ? "s" : "") owing
+                    <span class="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
+                        @memberRemainingSummaries.Count unsettled
                     </span>
                 }
             </div>
 
             @if (!memberRemainingSummaries.Any())
             {
-                <div class="flex flex-col items-center justify-center py-12 text-center px-4 my-auto">
-                    <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <div class="flex flex-col items-center justify-center py-16 text-center px-6 my-auto">
+                    <div class="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/50 shadow-sm">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                     </div>
-                    <p class="text-sm font-semibold text-slate-700">All caught up!</p>
-                    <p class="text-sm text-slate-400">All members have settled their shares in this list.</p>
+                    <p class="text-base font-bold text-slate-800">All caught up!</p>
+                    <p class="text-xs text-slate-400 mt-1 max-w-xs">All members have settled their full shares in this list.</p>
                 </div>
             }
             else
             {
-                <div class="divide-y divide-slate-100">
+                <div class="divide-y divide-slate-100 flex-grow">
                     @foreach (var m in memberRemainingSummaries)
                     {
                         var initials = getInitials(m.UserFullName);
                         <details class="group select-none">
-                            <summary class="flex items-center justify-between px-5 py-3.5 cursor-pointer hover:bg-slate-50 transition-colors list-none">
+                            <summary class="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-slate-50/80 transition-colors list-none">
                                 <div class="flex items-center gap-3">
-                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200 shadow-xs">
+                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-slate-100 to-slate-200 text-slate-700 font-bold text-xs border border-slate-200/80 shadow-xs">
                                         @initials
                                     </div>
                                     <div>
                                         <div class="flex items-center gap-2">
-                                            <span class="text-sm font-semibold text-slate-800">@m.UserFullName</span>
+                                            <span class="text-sm font-bold text-slate-800">@m.UserFullName</span>
                                             @if (m.UserId == currentUserId)
                                             {
-                                                <span class="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700 border border-brand-200">You</span>
+                                                <span class="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700 border border-brand-200">You</span>
                                             }
                                         </div>
                                         <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
-                                            <span>@m.ExpenseCount unsettled share@(m.ExpenseCount > 1 ? "s" : "")</span>
+                                            <span>@m.ExpenseCount share@(m.ExpenseCount > 1 ? "s" : "")</span>
                                             <span class="text-slate-300">&bull;</span>
                                             <span class="text-brand-600 inline-flex items-center gap-0.5 font-medium hover:underline text-[11px]">
-                                                Details
+                                                View breakdown
                                                 <svg class="h-3 w-3 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                                 </svg>
@@ -154,22 +179,22 @@
                                     </div>
                                 </div>
                                 <div class="text-right">
-                                    <span class="text-base font-bold text-red-500">@m.TotalRemaining.ToString("N0") <span class="text-xs font-semibold">ks</span></span>
+                                    <span class="text-base font-bold text-rose-600">@m.TotalRemaining.ToString("N0") <span class="text-xs font-semibold">MMK</span></span>
                                 </div>
                             </summary>
 
                             <!-- Breakdown of expenses for this member -->
-                            <div class="bg-slate-50/70 border-t border-slate-100 px-5 py-3 space-y-2">
-                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Expense Breakdown</p>
+                            <div class="bg-slate-50/70 border-t border-slate-100 px-6 py-3.5 space-y-2">
+                                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Expense Breakdown</p>
                                 <div class="space-y-1.5">
                                     @foreach (var item in m.Items)
                                     {
-                                        <div class="flex items-center justify-between text-xs py-1.5 px-3 rounded-xl bg-white border border-slate-200/70 shadow-xs">
+                                        <div class="flex items-center justify-between text-xs py-2 px-3.5 rounded-xl bg-white border border-slate-200/80 shadow-xs">
                                             <div class="flex items-center gap-2">
                                                 <span class="font-medium text-slate-800">@item.ExpenseName</span>
                                                 <span class="text-[11px] text-slate-400">(paid by @item.PaidBy)</span>
                                             </div>
-                                            <span class="font-bold text-red-500">@item.Amount.ToString("N0") ks</span>
+                                            <span class="font-bold text-rose-600">@item.Amount.ToString("N0") MMK</span>
                                         </div>
                                     }
                                 </div>
@@ -181,8 +206,8 @@
 
             @if (fullySettledMembers.Any())
             {
-                <details class="border-t border-slate-200 group/settled bg-slate-50/40 select-none mt-auto">
-                    <summary class="flex items-center justify-between px-5 py-2.5 cursor-pointer hover:bg-slate-100/60 transition-colors list-none text-xs font-semibold text-slate-500">
+                <details class="border-t border-slate-200/80 group/settled bg-slate-50/40 select-none mt-auto">
+                    <summary class="flex items-center justify-between px-6 py-3 cursor-pointer hover:bg-slate-100/60 transition-colors list-none text-xs font-semibold text-slate-500">
                         <span class="flex items-center gap-1.5 text-emerald-700">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -196,10 +221,10 @@
                     <div class="divide-y divide-slate-100 bg-white">
                         @foreach (var name in fullySettledMembers)
                         {
-                            <div class="flex items-center justify-between px-5 py-2.5 text-xs">
+                            <div class="flex items-center justify-between px-6 py-2.5 text-xs">
                                 <span class="font-medium text-slate-700">@name</span>
-                                <span class="inline-flex items-center gap-1 font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
-                                    0 ks &bull; Settled
+                                <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
+                                    Settled &bull; 0 MMK
                                 </span>
                             </div>
                         }
@@ -217,13 +242,12 @@
 <script>
     initExpenseChart('expense-chart', @settled.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), @remaining.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
 
-    // ── SignalR: join list group & register current user ───────────────────────
+    // SignalR registration
     window._signalRConfig = { groupId: @groupId, listId: @listId, currentUserId: @currentUserId };
     if (typeof window.joinSignalRListGroup === 'function') {
         window.joinSignalRListGroup(@groupId, @listId);
     }
 
-    // Real-time update: reload summary when a settlement is broadcast
     window.addEventListener('expense:settled', function () {
         location.reload();
     });

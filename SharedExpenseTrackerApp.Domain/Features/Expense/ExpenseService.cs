@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using SharedExpenseTrackerApp.Database.AppDbContextModels;
 using SharedExpenseTrackerApp.Domain.Models.Expense;
@@ -20,7 +21,6 @@ public class ExpenseService : IExpenseService
     {
         try
         {
-            // Validate input
             if (string.IsNullOrWhiteSpace(request.Name))
                 return Result<SharedExpenseRespModel>.ValidationError("Expense name is required.");
 
@@ -30,7 +30,6 @@ public class ExpenseService : IExpenseService
             if (request.PaidByUserId <= 0)
                 return Result<SharedExpenseRespModel>.ValidationError("PaidBy user is required.");
 
-            // Verify the expense list exists
             var list = await _dbContext.TblExpenseLists
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == listId, ct);
@@ -38,7 +37,6 @@ public class ExpenseService : IExpenseService
             if (list is null)
                 return Result<SharedExpenseRespModel>.NotFound("Expense list not found.");
 
-            // Verify caller is a member of this group
             var isMember = await _dbContext.TblGroupMembers
                 .AsNoTracking()
                 .AnyAsync(m => m.GroupId == list.GroupId && m.UserId == userId, ct);
@@ -46,7 +44,6 @@ public class ExpenseService : IExpenseService
             if (!isMember)
                 return Result<SharedExpenseRespModel>.ValidationError("You are not a member of this group.");
 
-            // Verify the payer is also a member
             var payerIsMember = await _dbContext.TblGroupMembers
                 .AsNoTracking()
                 .AnyAsync(m => m.GroupId == list.GroupId && m.UserId == request.PaidByUserId, ct);
@@ -56,12 +53,9 @@ public class ExpenseService : IExpenseService
 
             // Determine share participants
             List<long> shareUserIds;
-
             if (request.ShareAmongUserIds is { Count: > 0 })
             {
                 shareUserIds = request.ShareAmongUserIds.Distinct().ToList();
-
-                // Validate all selected share members are group members
                 var groupMemberIds = await _dbContext.TblGroupMembers
                     .AsNoTracking()
                     .Where(m => m.GroupId == list.GroupId)
@@ -74,7 +68,6 @@ public class ExpenseService : IExpenseService
             }
             else
             {
-                // Default: all group members share
                 shareUserIds = await _dbContext.TblGroupMembers
                     .AsNoTracking()
                     .Where(m => m.GroupId == list.GroupId)
@@ -82,29 +75,53 @@ public class ExpenseService : IExpenseService
                     .ToListAsync(ct);
             }
 
-            // If ExcludePayerFromShare is false, ensure payer is included in equal split
-            if (!request.ExcludePayerFromShare && !shareUserIds.Contains(request.PaidByUserId))
+            // Treat calculation
+            decimal treatedAmount = 0m;
+            if (request.TreatedAmount.HasValue && request.TreatedAmount.Value > 0)
             {
-                shareUserIds.Add(request.PaidByUserId);
+                treatedAmount = Math.Min(request.Amount, request.TreatedAmount.Value);
+            }
+            else if (request.ExcludePayerFromShare)
+            {
+                treatedAmount = request.Amount;
             }
 
-            if (shareUserIds.Count == 0)
-                return Result<SharedExpenseRespModel>.ValidationError("At least one participant must be selected.");
+            bool hasTreat = treatedAmount > 0;
+            decimal remainingAmount = Math.Max(0m, request.Amount - treatedAmount);
 
-            // Calculate equal share per person (0 if payer treats others, otherwise amount / participants)
-            var sharePerPerson = request.ExcludePayerFromShare
-                ? 0m
-                : Math.Round(request.Amount / shareUserIds.Count, 2);
+            // If treating, payer is excluded from sharing the remainder
+            List<long> splitMembers;
+            if (hasTreat || request.ExcludePayerFromShare)
+            {
+                splitMembers = shareUserIds.Where(id => id != request.PaidByUserId).ToList();
+            }
+            else
+            {
+                splitMembers = shareUserIds.ToList();
+                if (!splitMembers.Contains(request.PaidByUserId))
+                {
+                    splitMembers.Add(request.PaidByUserId);
+                }
+            }
 
-            // Create the shared expense record
+            if (splitMembers.Count == 0 && remainingAmount > 0)
+                return Result<SharedExpenseRespModel>.ValidationError("At least one participant must be selected to share the expense.");
+
+            // Smart friendly rounding distribution
+            var friendlyShares = CalculateFriendlyShares(remainingAmount, splitMembers.Count);
+            decimal sharePerPerson = splitMembers.Count > 0 ? Math.Round(remainingAmount / splitMembers.Count, 2) : 0m;
+
+            // Pack category and treat metadata in description if present
+            string storedDescription = FormatDescriptionWithMetadata(request.Description, request.Category, treatedAmount);
+
             var expense = new TblSharedExpense
             {
                 ExpenseListId         = listId,
-                Name                  = request.Name,
-                Description           = request.Description,
+                Name                  = request.Name.Trim(),
+                Description           = storedDescription,
                 Amount                = request.Amount,
                 PaidByUserId          = request.PaidByUserId,
-                ExcludePayerFromShare = request.ExcludePayerFromShare,
+                ExcludePayerFromShare = hasTreat || request.ExcludePayerFromShare,
                 SharePerPerson        = sharePerPerson,
                 CreatedUserId         = userId,
                 CreatedAt             = DateTime.UtcNow
@@ -113,14 +130,12 @@ public class ExpenseService : IExpenseService
             _dbContext.TblSharedExpenses.Add(expense);
             await _dbContext.SaveChangesAsync(ct);
 
-            // Generate individual share records for each participant
+            // Generate Share Records
             var shareRecords = new List<TblShareRecord>();
 
-            if (request.ExcludePayerFromShare)
+            if (hasTreat && remainingAmount <= 0)
             {
-                // ── Payer Treats Others ───────────────────────────────────────────────
-                // The payer pays 100% of the expense as a treat.
-                // Other members do NOT split the amount or have any remaining debt.
+                // Fully treated by payer
                 shareRecords.Add(new TblShareRecord
                 {
                     SharedExpenseId   = expense.Id,
@@ -131,8 +146,7 @@ public class ExpenseService : IExpenseService
                     CreatedAt         = DateTime.UtcNow
                 });
 
-                // Other members are marked as Treated/Settled with 0 ks debt
-                foreach (var participantId in shareUserIds.Where(id => id != request.PaidByUserId))
+                foreach (var participantId in splitMembers)
                 {
                     shareRecords.Add(new TblShareRecord
                     {
@@ -149,26 +163,33 @@ public class ExpenseService : IExpenseService
             }
             else
             {
-                // ── Standard Equal Split ──────────────────────────────────────────────
-                // Payer's own share is paid upfront
+                // Payer record
+                decimal payerPaidAmount = request.Amount;
+                bool payerParticipatesInSplit = splitMembers.Contains(request.PaidByUserId);
+
                 shareRecords.Add(new TblShareRecord
                 {
                     SharedExpenseId   = expense.Id,
                     UserId            = request.PaidByUserId,
-                    Amount            = sharePerPerson,
+                    Amount            = payerPaidAmount,
                     IsPaidFirst       = true,
                     Status            = ShareRecordStatus.Paid,
                     CreatedAt         = DateTime.UtcNow
                 });
 
-                // Other participants owe their equal share (Status = Remaining)
-                foreach (var participantId in shareUserIds.Where(id => id != request.PaidByUserId))
+                // Other members' shares (excluding payer's own split if already recorded as paid)
+                for (int i = 0; i < splitMembers.Count; i++)
                 {
+                    var memberId = splitMembers[i];
+                    if (memberId == request.PaidByUserId) continue;
+
+                    var shareAmount = i < friendlyShares.Count ? friendlyShares[i] : sharePerPerson;
+
                     shareRecords.Add(new TblShareRecord
                     {
                         SharedExpenseId   = expense.Id,
-                        UserId            = participantId,
-                        Amount            = sharePerPerson,
+                        UserId            = memberId,
+                        Amount            = shareAmount,
                         IsPaidFirst       = false,
                         Status            = ShareRecordStatus.Remaining,
                         CreatedAt         = DateTime.UtcNow
@@ -179,7 +200,6 @@ public class ExpenseService : IExpenseService
             _dbContext.TblShareRecords.AddRange(shareRecords);
             await _dbContext.SaveChangesAsync(ct);
 
-            // Load user info for response
             var payerName = await _dbContext.TblUsers
                 .AsNoTracking()
                 .Where(u => u.Id == request.PaidByUserId)
@@ -196,6 +216,218 @@ public class ExpenseService : IExpenseService
         catch (Exception ex)
         {
             return Result<SharedExpenseRespModel>.SystemError($"An error occurred: {ex.Message}");
+        }
+    }
+
+    // ── Get Single Expense Detail ─────────────────────────────────────────────
+    public async Task<Result<SharedExpenseRespModel>> GetExpenseDetailAsync(
+        long expenseId, long userId, CancellationToken ct = default)
+    {
+        try
+        {
+            var expense = await _dbContext.TblSharedExpenses
+                .AsNoTracking()
+                .Include(e => e.ExpenseList)
+                .Include(e => e.PaidByUser)
+                .Include(e => e.TblShareRecords)
+                    .ThenInclude(r => r.User)
+                .FirstOrDefaultAsync(e => e.Id == expenseId, ct);
+
+            if (expense is null)
+                return Result<SharedExpenseRespModel>.NotFound("Expense not found.");
+
+            var isMember = await _dbContext.TblGroupMembers
+                .AsNoTracking()
+                .AnyAsync(m => m.GroupId == expense.ExpenseList.GroupId && m.UserId == userId, ct);
+
+            if (!isMember)
+                return Result<SharedExpenseRespModel>.ValidationError("You are not a member of this group.");
+
+            var participantUsers = expense.TblShareRecords.ToDictionary(r => r.UserId, r => r.User.FullName);
+            return Result<SharedExpenseRespModel>.Success(MapToRespModel(expense, expense.PaidByUser.FullName, expense.TblShareRecords.ToList(), participantUsers));
+        }
+        catch (Exception ex)
+        {
+            return Result<SharedExpenseRespModel>.SystemError($"An error occurred: {ex.Message}");
+        }
+    }
+
+    // ── Update Shared Expense ─────────────────────────────────────────────────
+    public async Task<Result<SharedExpenseRespModel>> UpdateSharedExpenseAsync(
+        long expenseId, long userId, UpdateSharedExpenseReqModel request, CancellationToken ct = default)
+    {
+        try
+        {
+            var expense = await _dbContext.TblSharedExpenses
+                .Include(e => e.ExpenseList)
+                    .ThenInclude(l => l.Group)
+                .Include(e => e.TblShareRecords)
+                .FirstOrDefaultAsync(e => e.Id == expenseId, ct);
+
+            if (expense is null)
+                return Result<SharedExpenseRespModel>.NotFound("Expense not found.");
+
+            // Only original payer, expense creator, or group creator can edit
+            bool isGroupCreator = expense.ExpenseList.Group.CreatedUserId == userId;
+            if (expense.CreatedUserId != userId && expense.PaidByUserId != userId && !isGroupCreator)
+                return Result<SharedExpenseRespModel>.ValidationError("Only the creator or payer can edit this expense.");
+
+            if (string.IsNullOrWhiteSpace(request.Name))
+                return Result<SharedExpenseRespModel>.ValidationError("Expense name is required.");
+
+            if (request.Amount <= 0)
+                return Result<SharedExpenseRespModel>.ValidationError("Amount must be greater than zero.");
+
+            var groupId = expense.ExpenseList.GroupId;
+            var groupMemberIds = await _dbContext.TblGroupMembers
+                .AsNoTracking()
+                .Where(m => m.GroupId == groupId)
+                .Select(m => m.UserId)
+                .ToListAsync(ct);
+
+            List<long> shareUserIds = request.ShareAmongUserIds is { Count: > 0 }
+                ? request.ShareAmongUserIds.Distinct().Intersect(groupMemberIds).ToList()
+                : groupMemberIds;
+
+            decimal treatedAmount = 0m;
+            if (request.TreatedAmount.HasValue && request.TreatedAmount.Value > 0)
+            {
+                treatedAmount = Math.Min(request.Amount, request.TreatedAmount.Value);
+            }
+            else if (request.ExcludePayerFromShare)
+            {
+                treatedAmount = request.Amount;
+            }
+
+            bool hasTreat = treatedAmount > 0;
+            decimal remainingAmount = Math.Max(0m, request.Amount - treatedAmount);
+
+            List<long> splitMembers = (hasTreat || request.ExcludePayerFromShare)
+                ? shareUserIds.Where(id => id != request.PaidByUserId).ToList()
+                : shareUserIds.ToList();
+
+            if (!hasTreat && !request.ExcludePayerFromShare && !splitMembers.Contains(request.PaidByUserId))
+            {
+                splitMembers.Add(request.PaidByUserId);
+            }
+
+            if (splitMembers.Count == 0 && remainingAmount > 0)
+                return Result<SharedExpenseRespModel>.ValidationError("At least one participant must be selected.");
+
+            var friendlyShares = CalculateFriendlyShares(remainingAmount, splitMembers.Count);
+            decimal sharePerPerson = splitMembers.Count > 0 ? Math.Round(remainingAmount / splitMembers.Count, 2) : 0m;
+
+            // Update expense properties
+            expense.Name                  = request.Name.Trim();
+            expense.Description           = FormatDescriptionWithMetadata(request.Description, request.Category, treatedAmount);
+            expense.Amount                = request.Amount;
+            expense.PaidByUserId          = request.PaidByUserId;
+            expense.ExcludePayerFromShare = hasTreat || request.ExcludePayerFromShare;
+            expense.SharePerPerson        = sharePerPerson;
+            expense.UpdatedAt             = DateTime.UtcNow;
+
+            // Remove existing share records and replace with new calculation
+            _dbContext.TblShareRecords.RemoveRange(expense.TblShareRecords);
+
+            var newShareRecords = new List<TblShareRecord>();
+            newShareRecords.Add(new TblShareRecord
+            {
+                SharedExpenseId = expense.Id,
+                UserId          = request.PaidByUserId,
+                Amount          = request.Amount,
+                IsPaidFirst     = true,
+                Status          = ShareRecordStatus.Paid,
+                CreatedAt       = DateTime.UtcNow
+            });
+
+            if (hasTreat && remainingAmount <= 0)
+            {
+                foreach (var participantId in splitMembers)
+                {
+                    newShareRecords.Add(new TblShareRecord
+                    {
+                        SharedExpenseId   = expense.Id,
+                        UserId            = participantId,
+                        Amount            = 0m,
+                        IsPaidFirst       = false,
+                        Status            = ShareRecordStatus.Settled,
+                        SettledAt         = DateTime.UtcNow,
+                        ConfirmedByUserId = request.PaidByUserId,
+                        CreatedAt         = DateTime.UtcNow
+                    });
+                }
+            }
+            else
+            {
+                for (int i = 0; i < splitMembers.Count; i++)
+                {
+                    var memberId = splitMembers[i];
+                    if (memberId == request.PaidByUserId) continue;
+
+                    var shareAmount = i < friendlyShares.Count ? friendlyShares[i] : sharePerPerson;
+
+                    newShareRecords.Add(new TblShareRecord
+                    {
+                        SharedExpenseId = expense.Id,
+                        UserId          = memberId,
+                        Amount          = shareAmount,
+                        IsPaidFirst     = false,
+                        Status          = ShareRecordStatus.Remaining,
+                        CreatedAt       = DateTime.UtcNow
+                    });
+                }
+            }
+
+            _dbContext.TblShareRecords.AddRange(newShareRecords);
+            await _dbContext.SaveChangesAsync(ct);
+
+            var payerName = await _dbContext.TblUsers
+                .AsNoTracking()
+                .Where(u => u.Id == request.PaidByUserId)
+                .Select(u => u.FullName)
+                .FirstOrDefaultAsync(ct) ?? "Unknown";
+
+            var participantUsers = await _dbContext.TblUsers
+                .AsNoTracking()
+                .Where(u => newShareRecords.Select(r => r.UserId).Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+
+            return Result<SharedExpenseRespModel>.Success(MapToRespModel(expense, payerName, newShareRecords, participantUsers), "Expense updated successfully.");
+        }
+        catch (Exception ex)
+        {
+            return Result<SharedExpenseRespModel>.SystemError($"An error occurred: {ex.Message}");
+        }
+    }
+
+    // ── Delete Shared Expense ─────────────────────────────────────────────────
+    public async Task<Result<bool>> DeleteSharedExpenseAsync(
+        long expenseId, long userId, CancellationToken ct = default)
+    {
+        try
+        {
+            var expense = await _dbContext.TblSharedExpenses
+                .Include(e => e.ExpenseList)
+                    .ThenInclude(l => l.Group)
+                .Include(e => e.TblShareRecords)
+                .FirstOrDefaultAsync(e => e.Id == expenseId, ct);
+
+            if (expense is null)
+                return Result<bool>.NotFound("Expense not found.");
+
+            bool isGroupCreator = expense.ExpenseList.Group.CreatedUserId == userId;
+            if (expense.CreatedUserId != userId && expense.PaidByUserId != userId && !isGroupCreator)
+                return Result<bool>.ValidationError("Only the creator or payer can delete this expense.");
+
+            _dbContext.TblShareRecords.RemoveRange(expense.TblShareRecords);
+            _dbContext.TblSharedExpenses.Remove(expense);
+            await _dbContext.SaveChangesAsync(ct);
+
+            return Result<bool>.Success(true, "Expense deleted successfully.");
+        }
+        catch (Exception ex)
+        {
+            return Result<bool>.SystemError($"An error occurred: {ex.Message}");
         }
     }
 
@@ -243,6 +475,115 @@ public class ExpenseService : IExpenseService
         }
     }
 
+    // ── Get Filtered and Paged Expenses By List ──────────────────────────────
+    public async Task<Result<PagedExpenseListRespModel>> GetPagedExpensesAsync(
+        ExpenseListFilterReqModel filter, long currentUserId, CancellationToken ct = default)
+    {
+        try
+        {
+            var list = await _dbContext.TblExpenseLists
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Id == filter.ListId, ct);
+
+            if (list is null)
+                return Result<PagedExpenseListRespModel>.NotFound("Expense list not found.");
+
+            var isMember = await _dbContext.TblGroupMembers
+                .AsNoTracking()
+                .AnyAsync(m => m.GroupId == list.GroupId && m.UserId == currentUserId, ct);
+
+            if (!isMember)
+                return Result<PagedExpenseListRespModel>.ValidationError("You are not a member of this group.");
+
+            // Base query for all expenses in this list
+            var query = _dbContext.TblSharedExpenses
+                .AsNoTracking()
+                .Include(e => e.PaidByUser)
+                .Include(e => e.TblShareRecords)
+                    .ThenInclude(r => r.User)
+                .Where(e => e.ExpenseListId == filter.ListId);
+
+            var allExpenses = await query.ToListAsync(ct);
+
+            int allCount = allExpenses.Count;
+            decimal totalSpent = allExpenses.Sum(e => e.Amount);
+            int unsettledCount = allExpenses.Count(e => e.TblShareRecords.Any(r => !r.IsPaidFirst && string.Equals(r.Status, ShareRecordStatus.Remaining, StringComparison.OrdinalIgnoreCase)));
+            int settledCount = allExpenses.Count(e => !e.TblShareRecords.Any(r => !r.IsPaidFirst && string.Equals(r.Status, ShareRecordStatus.Remaining, StringComparison.OrdinalIgnoreCase)));
+
+            // Apply Status Filter
+            var filtered = allExpenses.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(filter.Status) && !filter.Status.Equals("all", StringComparison.OrdinalIgnoreCase))
+            {
+                if (filter.Status.Equals("settled", StringComparison.OrdinalIgnoreCase))
+                {
+                    filtered = filtered.Where(e => !e.TblShareRecords.Any(r => !r.IsPaidFirst && string.Equals(r.Status, ShareRecordStatus.Remaining, StringComparison.OrdinalIgnoreCase)));
+                }
+                else if (filter.Status.Equals("unsettled", StringComparison.OrdinalIgnoreCase))
+                {
+                    filtered = filtered.Where(e => e.TblShareRecords.Any(r => !r.IsPaidFirst && string.Equals(r.Status, ShareRecordStatus.Remaining, StringComparison.OrdinalIgnoreCase)));
+                }
+            }
+
+            // Apply Search Filter
+            if (!string.IsNullOrWhiteSpace(filter.Search))
+            {
+                var term = filter.Search.Trim();
+                filtered = filtered.Where(e =>
+                    (e.Name != null && e.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (e.PaidByUser != null && e.PaidByUser.FullName != null && e.PaidByUser.FullName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                    (e.Description != null && e.Description.Contains(term, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            var ordered = filtered.OrderByDescending(e => e.CreatedAt).ToList();
+            int totalFilteredCount = ordered.Count;
+
+            int pageNumber = filter.PageNumber <= 0 ? 1 : filter.PageNumber;
+            int pageSize = filter.PageSize <= 0 ? 10 : filter.PageSize;
+
+            var pagedExpenses = ordered
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            var items = pagedExpenses.Select(e =>
+            {
+                var userDict = new Dictionary<long, string>();
+                foreach (var r in e.TblShareRecords)
+                {
+                    if (r.User != null && !userDict.ContainsKey(r.UserId))
+                    {
+                        userDict[r.UserId] = r.User.FullName;
+                    }
+                }
+
+                return MapToRespModel(
+                    e,
+                    e.PaidByUser?.FullName ?? "Unknown",
+                    e.TblShareRecords.ToList(),
+                    userDict
+                );
+            }).ToList();
+
+            var response = new PagedExpenseListRespModel
+            {
+                Items = items,
+                TotalCount = totalFilteredCount,
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                AllCount = allCount,
+                UnsettledCount = unsettledCount,
+                SettledCount = settledCount,
+                TotalSpent = totalSpent
+            };
+
+            return Result<PagedExpenseListRespModel>.Success(response);
+        }
+        catch (Exception ex)
+        {
+            return Result<PagedExpenseListRespModel>.SystemError($"An error occurred: {ex.Message}");
+        }
+    }
+
     // ── Settle Share Record ───────────────────────────────────────────────────
     public async Task<Result<ShareRecordRespModel>> SettleShareAsync(
         long shareRecordId, long confirmerUserId, CancellationToken ct = default)
@@ -264,7 +605,6 @@ public class ExpenseService : IExpenseService
             if (record.Status == ShareRecordStatus.Settled)
                 return Result<ShareRecordRespModel>.ValidationError("This share has already been settled.");
 
-            // Only the original payer or a group admin (creator) can confirm settlement
             var groupId = record.SharedExpense.ExpenseList.GroupId;
             var originalPayerId = record.SharedExpense.PaidByUserId;
 
@@ -275,9 +615,8 @@ public class ExpenseService : IExpenseService
             if (confirmerUserId != originalPayerId && !isGroupCreator)
                 return Result<ShareRecordRespModel>.ValidationError("Only the original payer or group admin can confirm settlement.");
 
-            // Mark as settled
-            record.Status           = ShareRecordStatus.Settled;
-            record.SettledAt        = DateTime.UtcNow;
+            record.Status            = ShareRecordStatus.Settled;
+            record.SettledAt         = DateTime.UtcNow;
             record.ConfirmedByUserId = confirmerUserId;
 
             await _dbContext.SaveChangesAsync(ct);
@@ -360,36 +699,123 @@ public class ExpenseService : IExpenseService
         }
     }
 
+    // ── Smart Money Friendly Rounding ─────────────────────────────────────────
+    private static List<decimal> CalculateFriendlyShares(decimal amount, int count)
+    {
+        if (count <= 0 || amount <= 0) return new List<decimal>();
+        if (count == 1) return new List<decimal> { amount };
+
+        var exact = amount / count;
+        decimal step = 100m;
+        if (amount < 1000m) step = 10m;
+        if (amount < 100m) step = 1m;
+
+        var baseShare = Math.Round(exact / step, MidpointRounding.AwayFromZero) * step;
+        var totalBase = baseShare * count;
+        var diff = amount - totalBase;
+
+        var shares = Enumerable.Repeat(baseShare, count).ToList();
+        var units = (int)Math.Round(diff / step, MidpointRounding.AwayFromZero);
+
+        int i = 0;
+        while (units > 0)
+        {
+            shares[i % count] += step;
+            units--;
+            i++;
+        }
+        while (units < 0)
+        {
+            shares[i % count] -= step;
+            units++;
+            i++;
+        }
+
+        return shares;
+    }
+
+    // ── Metadata Format & Extraction ──────────────────────────────────────────
+    private static string FormatDescriptionWithMetadata(string? rawDescription, string? category, decimal treatedAmount)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            parts.Add($"[Category: {category.Trim()}]");
+        }
+        if (treatedAmount > 0)
+        {
+            parts.Add($"[Treat: {treatedAmount:0.##}]");
+        }
+        if (!string.IsNullOrWhiteSpace(rawDescription))
+        {
+            parts.Add(rawDescription.Trim());
+        }
+        return string.Join(" ", parts);
+    }
+
+    private static (string? CleanDesc, string? Category, decimal TreatedAmount) ParseMetadata(string? fullDescription)
+    {
+        if (string.IsNullOrWhiteSpace(fullDescription))
+            return (null, null, 0m);
+
+        string desc = fullDescription;
+        string? category = null;
+        decimal treated = 0m;
+
+        var catMatch = Regex.Match(desc, @"\[Category:\s*([^\]]+)\]");
+        if (catMatch.Success)
+        {
+            category = catMatch.Groups[1].Value.Trim();
+            desc = desc.Replace(catMatch.Value, "").Trim();
+        }
+
+        var treatMatch = Regex.Match(desc, @"\[Treat:\s*([0-9\.]+)\]");
+        if (treatMatch.Success && decimal.TryParse(treatMatch.Groups[1].Value, out var t))
+        {
+            treated = t;
+            desc = desc.Replace(treatMatch.Value, "").Trim();
+        }
+
+        return (string.IsNullOrWhiteSpace(desc) ? null : desc, category, treated);
+    }
+
     // ── Mapper ────────────────────────────────────────────────────────────────
     private static SharedExpenseRespModel MapToRespModel(
         TblSharedExpense e,
         string payerName,
         List<TblShareRecord> records,
-        Dictionary<long, string> userNames) => new()
+        Dictionary<long, string> userNames)
     {
-        Id                   = e.Id,
-        ExpenseListId        = e.ExpenseListId,
-        Name                 = e.Name,
-        Description          = e.Description,
-        Amount               = e.Amount,
-        SharePerPerson       = e.SharePerPerson,
-        PaidByUserId         = e.PaidByUserId,
-        PaidByUserName       = payerName,
-        ExcludePayerFromShare = e.ExcludePayerFromShare,
-        CreatedUserId        = e.CreatedUserId,
-        CreatedAt            = e.CreatedAt,
-        UpdatedAt            = e.UpdatedAt,
-        ShareRecords         = records.Select(r => new ShareRecordRespModel
+        var (cleanDesc, category, treatedAmount) = ParseMetadata(e.Description);
+
+        return new SharedExpenseRespModel
         {
-            Id              = r.Id,
-            SharedExpenseId = r.SharedExpenseId,
-            UserId          = r.UserId,
-            UserFullName    = userNames.TryGetValue(r.UserId, out var n) ? n : "Unknown",
-            Amount          = r.Amount,
-            IsPaidFirst     = r.IsPaidFirst,
-            Status          = r.Status,
-            CreatedAt       = r.CreatedAt,
-            SettledAt       = r.SettledAt
-        }).ToList()
-    };
+            Id                   = e.Id,
+            ExpenseListId        = e.ExpenseListId,
+            Name                 = e.Name,
+            Description          = cleanDesc,
+            Category             = category,
+            TreatedAmount        = treatedAmount,
+            Amount               = e.Amount,
+            SharePerPerson       = e.SharePerPerson,
+            PaidByUserId         = e.PaidByUserId,
+            PaidByUserName       = payerName,
+            ExcludePayerFromShare = e.ExcludePayerFromShare,
+            CreatedUserId        = e.CreatedUserId,
+            CreatedAt            = e.CreatedAt,
+            UpdatedAt            = e.UpdatedAt,
+            ShareRecords         = records.Select(r => new ShareRecordRespModel
+            {
+                Id              = r.Id,
+                SharedExpenseId = r.SharedExpenseId,
+                UserId          = r.UserId,
+                UserFullName    = userNames.TryGetValue(r.UserId, out var n) ? n : "Unknown",
+                Amount          = r.Amount,
+                IsPaidFirst     = r.IsPaidFirst,
+                Status          = r.Status,
+                CreatedAt       = r.CreatedAt,
+                SettledAt       = r.SettledAt
+            }).ToList()
+        };
+    }
 }

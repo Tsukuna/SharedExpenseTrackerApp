@@ -1,4 +1,3 @@
-
 /**
  * Initialise the paid/unpaid donut chart.
  * @param {string} elementId  - The container div ID
@@ -28,33 +27,54 @@ function initExpenseChart(elementId, paidAmount, unpaidAmount) {
             labels: { colors: '#64748b' }
         },
         dataLabels: {
-            enabled: true,
-            formatter: (val, opts) => {
-                const raw = opts.w.config.series[opts.seriesIndex];
-                return raw.toLocaleString() + ' ks';
-            },
-            style: { fontSize: '12px', fontFamily: 'Inter, sans-serif', fontWeight: '600' }
+            enabled: false
         },
         plotOptions: {
             pie: {
                 donut: {
-                    size: '65%',
+                    size: '68%',
                     labels: {
                         show: true,
+                        name: {
+                            show: true,
+                            fontSize: '13px',
+                            fontFamily: 'Inter, sans-serif',
+                            color: '#64748b'
+                        },
+                        value: {
+                            show: true,
+                            fontSize: '24px',
+                            fontFamily: 'Inter, sans-serif',
+                            fontWeight: '700',
+                            color: '#0f172a',
+                            formatter: (val) => {
+                                const num = parseFloat(val);
+                                if (isNaN(num) || total === 0) return '0%';
+                                return Math.round((num / total) * 100) + '%';
+                            }
+                        },
                         total: {
                             show: true,
-                            label: 'Total',
+                            label: 'Settled',
                             color: '#64748b',
                             fontSize: '13px',
                             fontFamily: 'Inter, sans-serif',
-                            formatter: () => total.toLocaleString() + ' ks'
+                            formatter: () => {
+                                if (total === 0) return '0%';
+                                return Math.round((paidAmount / total) * 100) + '%';
+                            }
                         }
                     }
                 }
             }
         },
         tooltip: {
-            y: { formatter: val => val.toLocaleString() + ' ks' }
+            y: {
+                formatter: (val) => {
+                    const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                    return val.toLocaleString() + ' MMK (' + pct + '%)';
+                }
+            }
         },
         stroke: { show: false }
     };

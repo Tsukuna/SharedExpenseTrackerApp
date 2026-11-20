@@ -47,42 +47,70 @@ const api = {
 
     /**
      * Create a shared expense.
-     * @param {number} listId
-     * @param {number} groupId
-     * @param {string} name
-     * @param {string|null} description
-     * @param {number} amount  - total cost
-     * @param {number} paidByUserId - who paid upfront
-     * @param {number[]|null} shareAmongUserIds - null = all group members
-     * @param {boolean} excludePayerFromShare - payer treats others, not included in split
      */
-    createExpense(listId, groupId, name, description, amount, paidByUserId, shareAmongUserIds = null, excludePayerFromShare = false) {
+    createExpense(listId, groupId, name, description, amount, paidByUserId, shareAmongUserIds = null, excludePayerFromShare = false, treatedAmount = null, category = null) {
         return _http.post('/Expenses/Create', {
             listId,
             groupId,
             name,
             description,
+            category,
             amount,
             paidByUserId,
             shareAmongUserIds,
-            excludePayerFromShare
+            excludePayerFromShare,
+            treatedAmount
         });
     },
 
     /**
+     * Update a shared expense.
+     */
+    updateExpense(expenseId, listId, groupId, name, description, amount, paidByUserId, shareAmongUserIds = null, excludePayerFromShare = false, treatedAmount = null, category = null) {
+        return _http.post(`/Expenses/Edit/${expenseId}`, {
+            listId,
+            groupId,
+            name,
+            description,
+            category,
+            amount,
+            paidByUserId,
+            shareAmongUserIds,
+            excludePayerFromShare,
+            treatedAmount
+        });
+    },
+
+    /**
+     * Delete a shared expense.
+     */
+    deleteExpense(expenseId, listId, groupId) {
+        return _http.post(`/Expenses/Delete/${expenseId}`, { listId, groupId });
+    },
+
+    /**
      * Confirm that a member has settled their share in cash.
-     * Only the original payer or group admin can call this.
-     * @param {number} shareRecordId
-     * @param {number} listId
-     * @param {number} groupId
      */
     settleShare(shareRecordId, listId, groupId) {
         return _http.post('/Expenses/Settle', { shareRecordId, listId, groupId });
     },
 
     /**
+     * Get paginated and filtered expenses for a list.
+     */
+    getPagedExpenses(listId, { status = 'all', search = '', pageNumber = 1, pageSize = 10 } = {}) {
+        const params = new URLSearchParams({
+            listId,
+            status,
+            search: search || '',
+            pageNumber,
+            pageSize
+        });
+        return _http.get(`/Expenses/GetPagedList?${params.toString()}`);
+    },
+
+    /**
      * Get group members (for "Paid By" and "Share Among" selectors).
-     * @param {number} groupId
      */
     getGroupMembers(groupId) {
         return _http.get(`/Groups/Members?groupId=${groupId}`);
@@ -101,7 +129,7 @@ function showToast(message, type = 'info') {
 
     const colours = {
         success: 'bg-emerald-600',
-        error: 'bg-red-600',
+        error: 'bg-rose-600',
         info: 'bg-brand-600'
     };
 
@@ -112,7 +140,7 @@ function showToast(message, type = 'info') {
     };
 
     const toast = document.createElement('div');
-    toast.className = `pointer-events-auto flex items-center justify-between gap-3 rounded-xl ${colours[type] || colours.info} px-4 py-3 text-sm font-medium text-white shadow-xl
+    toast.className = `pointer-events-auto flex items-center justify-between gap-3 rounded-2xl ${colours[type] || colours.info} px-4 py-3 text-sm font-semibold text-white shadow-xl shadow-slate-900/10
                        translate-x-4 opacity-0 transition-all duration-300 transform`;
     toast.innerHTML = `
         <div class="flex items-center gap-2.5">
@@ -152,5 +180,5 @@ function showToast(message, type = 'info') {
         closeBtn.addEventListener('click', dismiss);
     }
 
-    setTimeout(dismiss, 3000);
+    setTimeout(dismiss, 3500);
 }

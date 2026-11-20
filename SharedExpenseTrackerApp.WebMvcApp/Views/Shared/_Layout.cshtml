@@ -3,32 +3,38 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@(ViewData["Title"] != null ? ViewData["Title"] + " — SplitWise" : "SplitWise")</title>
-    <meta name="description" content="Shared Expense Tracker — track and split expenses with your family or roommates in real time." />
+    <title>@(ViewData["Title"] != null ? ViewData["Title"] + " — SplitWise" : "SplitWise — Shared Expense Tracker")</title>
+    <meta name="description" content="SplitWise — Track, split, and settle shared group expenses in real time with family and roommates." />
+    <link rel="icon" type="image/jpeg" href="~/logo.jpg" asp-append-version="true" />
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
-    <!-- Tailwind CSS CDN -->
+    <!-- Compiled Production Tailwind CSS -->
+    <link rel="stylesheet" href="~/css/tailwind.min.css" asp-append-version="true" />
+
+    <!-- Tailwind Config for dynamic runtime classes -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
                     colors: {
                         brand: {
                             50:  '#eef2ff',
                             100: '#e0e7ff',
                             200: '#c7d2fe',
+                            300: '#a5b4fc',
                             400: '#818cf8',
                             500: '#6366f1',
                             600: '#4f46e5',
                             700: '#4338ca',
                             800: '#3730a3',
                             900: '#312e81',
+                            950: '#1e1b4b',
                         }
                     }
                 }
@@ -36,25 +42,39 @@
         }
     </script>
 
-    <!-- Custom styles -->
+    <!-- Custom base utilities -->
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <!-- Lucide Animated Icons Stylesheet -->
+    <link rel="stylesheet" href="~/css/lucide-animated.css" asp-append-version="true" />
 </head>
-<body class="h-full bg-slate-50 font-sans text-slate-800 antialiased">
+<body class="flex flex-col min-h-screen bg-slate-50 font-sans text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
 
     <!-- ── Navigation ───────────────────────────────────────────────────── -->
     @await Html.PartialAsync("_Nav")
 
-    <!-- ── Toast Container ──────────────────────────────────────────────── -->
-    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <!-- ── Toast Notification Container ──────────────────────────────────── -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2.5 pointer-events-none max-w-sm w-full"></div>
 
     <!-- ── Page Content ─────────────────────────────────────────────────── -->
-    <main class="min-h-[calc(100vh-4rem)] pb-16">
+    <main class="flex-grow">
         @RenderBody()
     </main>
 
     <!-- ── Footer ───────────────────────────────────────────────────────── -->
-    <footer class="border-t border-slate-200 bg-white py-4 text-center text-sm text-slate-400">
-        &copy; @DateTime.Now.Year SplitWise &mdash; Shared Expense Tracker
+    <footer class="border-t border-slate-200/80 bg-white py-6 mt-auto">
+        <div class="mx-auto max-w-6xl px-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div class="flex items-center gap-2.5">
+                <img src="~/logo.jpg" alt="SplitWise" class="h-5 w-5 rounded-md object-cover border border-slate-200/80 shadow-xs" />
+                <span>&copy; @DateTime.Now.Year SplitWise &mdash; Real-Time Shared Expense Tracker</span>
+            </div>
+            @* <div class="flex items-center gap-4">
+                <a asp-controller="Home" asp-action="Index" class="hover:text-brand-600 transition-colors">Home</a>
+                <span class="text-slate-300">&bull;</span>
+                <a asp-controller="Home" asp-action="Privacy" class="hover:text-brand-600 transition-colors">Privacy Policy</a>
+                <span class="text-slate-300">&bull;</span>
+                <a asp-controller="Groups" asp-action="Index" class="hover:text-brand-600 transition-colors">My Groups</a>
+            </div> *@
+        </div>
     </footer>
 
     <!-- ── Scripts ──────────────────────────────────────────────────────── -->
@@ -66,6 +86,15 @@
     <script src="~/js/api.js" asp-append-version="true"></script>
     <script src="~/js/signalr-client.js" asp-append-version="true"></script>
 
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        });
+    </script>
     @await RenderSectionAsync("scripts", required: false)
 </body>
 </html>

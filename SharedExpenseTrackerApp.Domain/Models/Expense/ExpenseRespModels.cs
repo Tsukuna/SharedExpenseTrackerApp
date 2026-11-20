@@ -7,8 +7,10 @@ public class SharedExpenseRespModel
     public long ExpenseListId { get; set; }
     public string Name { get; set; } = null!;
     public string? Description { get; set; }
+    public string? Category { get; set; }
     public decimal Amount { get; set; }
     public decimal SharePerPerson { get; set; }
+    public decimal TreatedAmount { get; set; }
 
     /// <summary>UserId of the person who paid upfront.</summary>
     public long PaidByUserId { get; set; }
@@ -50,4 +52,18 @@ public class ExpenseSummaryRespModel
     public int RemainingShareCount { get; set; }
     public decimal TotalRemainingAmount { get; set; }
     public List<SharedExpenseRespModel> Expenses { get; set; } = new();
+}
+
+/// <summary>Paged response model for expenses in a list with filter counts.</summary>
+public class PagedExpenseListRespModel
+{
+    public List<SharedExpenseRespModel> Items { get; set; } = new();
+    public int TotalCount { get; set; }
+    public int PageNumber { get; set; } = 1;
+    public int PageSize { get; set; } = 10;
+    public int TotalPages => PageSize > 0 ? (int)Math.Ceiling((double)TotalCount / PageSize) : 0;
+    public int AllCount { get; set; }
+    public int UnsettledCount { get; set; }
+    public int SettledCount { get; set; }
+    public decimal TotalSpent { get; set; }
 }

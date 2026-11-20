@@ -11,13 +11,25 @@
     int remaining    = (int)(ViewData["UnpaidCount"] ?? 0);
     long currentUserId = (long)(ViewData["CurrentUserId"] ?? 0L);
     bool isCreator   = (bool)(ViewData["IsCreator"] ?? false);
+    decimal totalSum = expenses.Sum(e => e.Amount);
 }
 
-<div class="mx-auto max-w-6xl px-4 py-8">
+@functions {
+    public string GetRelativeDate(DateTime dt)
+    {
+        var diff = DateTime.UtcNow.Date - dt.Date;
+        if (diff.Days == 0) return "Today";
+        if (diff.Days == 1) return "Yesterday";
+        if (diff.Days < 7 && diff.Days > 1) return $"{diff.Days} days ago";
+        return dt.ToString("MMM d");
+    }
+}
 
-    <!-- Back -->
+<div class="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10">
+
+    <!-- Back link -->
     <a href="/Groups/Details/@groupId"
-       class="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-600 transition-colors mb-6">
+       class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-600 transition-colors mb-6">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
@@ -25,322 +37,211 @@
     </a>
 
     <!-- Page header -->
-    <div class="mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div class="mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
             <div class="flex items-center gap-3 flex-wrap">
-                <h1 class="text-2xl font-bold text-slate-900">@ViewData["ListName"]</h1>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">@ViewData["ListName"]</h1>
                 @if (isDefault)
                 {
-                    <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Default</span>
+                    <span class="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Primary List</span>
                 }
                 <!-- Live remaining badge -->
                 <span id="remaining-badge"
-                      class="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-600">
-                    <span id="remaining-count">@remaining</span> remaining
+                      class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-700 shadow-xs">
+                    <span class="flex h-2 w-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span id="remaining-count">@remaining</span> unsettled
                 </span>
             </div>
-            <p class="mt-1 text-sm text-slate-400">@expenses.Count shared expense(s)</p>
+            <p class="mt-1 text-sm text-slate-500">
+                <span id="header-total-count">@expenses.Count expense@(expenses.Count != 1 ? "s" : "")</span>
+                <span class="text-slate-300">&bull;</span>
+                <span>Total spent: <strong id="header-total-spent" class="text-slate-800">@totalSum.ToString("N0") MMK</strong></span>
+            </p>
         </div>
-        <div class="flex gap-2 flex-wrap">
+
+        <!-- Top Actions -->
+        <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap w-full sm:w-auto">
             <a asp-controller="Expenses" asp-action="Summary" asp-route-id="@listId"
-               class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+               class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 motion-safe:active:scale-[0.96] transition-[background-color,border-color,transform,box-shadow] duration-150 ease-out shadow-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                 </svg>
-                Summary
+                <span>Summary &amp; Charts</span>
             </a>
+
             @if (!isDefault && isCreator)
             {
                 <button id="edit-list-btn" onclick="openEditModal()"
-                        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 motion-safe:enabled:active:scale-[0.96] transition-[background-color,border-color,transform,box-shadow] duration-150 ease-out shadow-sm"
+                        title="Rename list">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
-                    Edit
+                    <span>Edit</span>
                 </button>
+
                 <button id="delete-list-btn" onclick="confirmDelete()"
-                        class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors shadow-sm">
+                        class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-100 motion-safe:enabled:active:scale-[0.96] transition-[background-color,border-color,transform,box-shadow] duration-150 ease-out shadow-sm"
+                        title="Delete list">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
-                    Delete
+                    <span>Delete</span>
                 </button>
             }
-            <button onclick="openAddExpenseModal()"
-                    class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 transition-colors shadow-sm">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+
+            <!-- Dedicated Full-Page Add Expense Button -->
+            <a asp-controller="Expenses" asp-action="Create" asp-route-listId="@listId"
+               class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-brand-700 motion-safe:active:scale-[0.96] transition-[background-color,transform,box-shadow] duration-150 ease-out shadow-md shadow-brand-500/20">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                 </svg>
-                Add Expense
-            </button>
+                <span>Add Expense</span>
+            </a>
         </div>
     </div>
 
-    <!-- Expense Cards -->
     @if (!expenses.Any())
     {
-        <div class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-white py-16 text-center">
-            <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7 text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+        <!-- Empty State -->
+        <div class="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 bg-white py-16 sm:py-20 px-4 sm:px-6 text-center shadow-sm">
+            <div class="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-8 ring-brand-50/50 shadow-inner">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
             </div>
-            <h2 class="text-lg font-semibold text-slate-800">No expenses yet</h2>
-            <p class="mt-1 text-sm text-slate-400 max-w-xs">Add your first expense to start tracking and splitting costs.</p>
-            <button onclick="openAddExpenseModal()"
-                    class="mt-5 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 transition-colors">
-                Add first expense
-            </button>
+            <h2 class="text-xl font-bold text-slate-800">No expenses yet</h2>
+            <p class="mt-2 text-sm text-slate-500 max-w-sm leading-relaxed">Add your group's first shared expense to start tracking and calculating splits automatically.</p>
+            <a asp-controller="Expenses" asp-action="Create" asp-route-listId="@listId"
+               class="mt-7 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 motion-safe:active:scale-[0.96] transition-[background-color,transform,box-shadow] duration-150 ease-out shadow-md shadow-brand-500/20">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                Add First Expense
+            </a>
         </div>
     }
     else
     {
-        <div class="space-y-5" id="expense-list">
-            @foreach (var exp in expenses)
-            {
-                var allSettled = exp.ShareRecords.All(r => !string.Equals(r.Status, "Remaining", StringComparison.OrdinalIgnoreCase));
-                <div id="expense-@exp.Id" class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden @(allSettled ? "opacity-70" : "")">
-                    <!-- Expense Header -->
-                    <div class="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100">
-                        <div>
-                            <div class="expense-title-group flex items-center gap-2 flex-wrap">
-                                <h3 class="font-semibold text-slate-900">@exp.Name</h3>
-                                @if (allSettled)
-                                {
-                                    <span class="all-settled-badge rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">All Settled</span>
-                                }
-                                @if (exp.ExcludePayerFromShare)
-                                {
-                                    <span class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">Payer Treats</span>
-                                }
-                            </div>
-                            @if (!string.IsNullOrEmpty(exp.Description))
-                            {
-                                <p class="text-xs text-slate-400 mt-0.5">@exp.Description</p>
-                            }
-                            <p class="text-xs text-slate-500 mt-1">
-                                Paid by <strong>@exp.PaidByUserName</strong>
-                                @if (exp.ExcludePayerFromShare)
-                                {
-                                    <span>· Treated by payer (0 ks/person)</span>
-                                }
-                                else
-                                {
-                                    <span>· @exp.SharePerPerson.ToString("N0") ks/person</span>
-                                }
-                                · @exp.CreatedAt.ToString("MMM d")
-                            </p>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-xl font-bold text-slate-800">@exp.Amount.ToString("N0") ks</span>
-                            <p class="text-xs text-slate-400">total</p>
-                        </div>
-                    </div>
+        <!-- Filter Tabs & Quick Search -->
+        <div class="mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <!-- Filter Tabs -->
+            <div class="flex items-center gap-1 p-1 rounded-2xl bg-slate-200/60 w-full sm:w-fit" id="filter-tabs">
+                <button type="button" onclick="setExpenseFilter('all')" data-status="all"
+                        class="expense-filter-btn flex-1 sm:flex-initial text-center rounded-xl px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-[background-color,color,box-shadow] duration-150 ease-out bg-white text-slate-900 shadow-sm">
+                    All <span id="tab-all-count" class="ml-1 text-[11px] opacity-75">(@expenses.Count)</span>
+                </button>
+                <button type="button" onclick="setExpenseFilter('unsettled')" data-status="unsettled"
+                        class="expense-filter-btn flex-1 sm:flex-initial text-center rounded-xl px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-[background-color,color,box-shadow] duration-150 ease-out">
+                    Unsettled <span id="tab-unsettled-count" class="ml-1 text-[11px] opacity-75"></span>
+                </button>
+                <button type="button" onclick="setExpenseFilter('settled')" data-status="settled"
+                        class="expense-filter-btn flex-1 sm:flex-initial text-center rounded-xl px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-[background-color,color,box-shadow] duration-150 ease-out">
+                    Settled <span id="tab-settled-count" class="ml-1 text-[11px] opacity-75"></span>
+                </button>
+            </div>
 
-                    <!-- Share Records (per-person breakdown) -->
-                    <div class="divide-y divide-slate-50">
-                        @foreach (var record in exp.ShareRecords)
-                        {
-                            var isCurrentUser = record.UserId == currentUserId;
-                            var canSettle     = string.Equals(record.Status, "Remaining", StringComparison.OrdinalIgnoreCase)
-                                                && (exp.PaidByUserId == currentUserId);
-                            var isTreated     = exp.ExcludePayerFromShare && record.UserId != exp.PaidByUserId;
-
-                            <div id="record-@record.Id" class="flex items-center justify-between px-5 py-3 transition-colors duration-500 @(isCurrentUser ? "bg-brand-50/30" : "")">
-                                <div class="flex items-center gap-3">
-                                    <div class="h-8 w-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-600">
-                                        @record.UserFullName[0].ToString().ToUpper()
-                                    </div>
-                                    <div class="record-user-meta">
-                                        <p class="text-sm font-medium text-slate-800">
-                                            @record.UserFullName @(isCurrentUser ? "(you)" : "")
-                                        </p>
-                                        @if (isTreated)
-                                        {
-                                            <p class="text-xs text-blue-600 font-medium">Treated by @exp.PaidByUserName</p>
-                                        }
-                                        else if (record.SettledAt.HasValue)
-                                        {
-                                            <p class="settled-date text-xs text-slate-400">Settled @record.SettledAt.Value.ToString("MMM d")</p>
-                                        }
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-3">
-                                    <span class="text-sm font-semibold text-slate-700">@record.Amount.ToString("N0") ks</span>
-                                    @if (string.Equals(record.Status, "Paid", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        <span class="status-badge rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">Paid First</span>
-                                    }
-                                    else if (isTreated)
-                                    {
-                                        <span class="status-badge rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">Treated</span>
-                                    }
-                                    else if (string.Equals(record.Status, "Settled", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        <span class="status-badge rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Settled</span>
-                                    }
-                                    else
-                                    {
-                                        <!-- REMAINING -->
-                                        <span class="status-badge rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-600">Remaining</span>
-                                        @if (canSettle)
-                                        {
-                                            <button class="settle-btn inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 hover:shadow active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-1 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-                                                    data-record-id="@record.Id"
-                                                    onclick="settleShare(this)"
-                                                    title="Confirm that this member has paid you back">
-                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                                                </svg>
-                                                <span>Confirm Settled</span>
-                                            </button>
-                                        }
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </div>
+            <!-- Instant Search -->
+            <div class="search-wrapper relative w-full sm:max-w-xs">
+                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                    @IconHelper.Search("h-3.5 w-3.5")
                 </div>
-            }
-        </div>
-    }
-</div>
-
-<!-- ── Add Expense Modal ───────────────────────────────────────────────────── -->
-<div id="add-expense-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4">
-    <div class="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden">
-        <div class="h-1 bg-gradient-to-r from-brand-500 to-indigo-400"></div>
-        <div class="px-6 py-6 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between mb-5">
-                <h2 class="text-lg font-bold text-slate-900">Add Shared Expense</h2>
-                <button onclick="closeModal('add-expense-modal')" class="text-slate-400 hover:text-slate-600">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                <input id="expense-search-input" type="text" placeholder="Search by title, payer…" oninput="onSearchInput(this.value)"
+                       class="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-8 py-2 sm:py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-200 transition-[border-color,box-shadow] duration-150 ease-out shadow-sm" />
+                <button id="clear-search-btn" type="button" onclick="clearSearch()" class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600">
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
             </div>
-            <div id="add-expense-error" class="hidden mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-2 text-sm text-red-700"></div>
-            <div class="space-y-4">
-                <!-- Name -->
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Expense Name <span class="text-red-500">*</span></label>
-                    <input id="exp-name" type="text" placeholder="e.g. Electricity bill"
-                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all" />
-                </div>
-                <!-- Description -->
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Description <span class="text-slate-400">(optional)</span></label>
-                    <input id="exp-description" type="text" placeholder="Any additional detail"
-                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all" />
-                </div>
-                <!-- Total Amount -->
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Total Amount (ks) <span class="text-red-500">*</span></label>
-                    <input id="exp-amount" type="number" min="1" placeholder="e.g. 50000"
-                           class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all"
-                           oninput="recalcShare()" />
-                </div>
-                <!-- Paid By -->
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Paid By <span class="text-red-500">*</span></label>
-                    <select id="exp-paid-by" onchange="recalcShare()"
-                            class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all">
-                        <option value="">Loading members…</option>
-                    </select>
-                </div>
-                <!-- Exclude Payer from Share -->
-                <div class="flex items-center gap-3 rounded-xl bg-blue-50 border border-blue-200 px-4 py-3">
-                    <input id="exp-exclude-payer" type="checkbox" class="h-4 w-4 rounded text-brand-600"
-                           onchange="recalcShare()" />
-                    <div>
-                        <label for="exp-exclude-payer" class="text-sm font-medium text-slate-700 cursor-pointer">Treats others</label>
-                        <p class="text-xs text-slate-500">When checked, it covers the entire bill as a treat.</p>
-                    </div>
-                </div>
-                <!-- Share Among (Multi-select Dropdown) -->
-                <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label class="block text-sm font-medium text-slate-700">Share Among <span class="text-red-500">*</span></label>
-                        <span id="share-calc" class="text-xs font-semibold"></span>
-                    </div>
+        </div>
 
-                    <!-- Dropdown Container -->
-                    <div class="relative" id="share-dropdown-container">
-                        <!-- Dropdown Button Trigger -->
-                        <button type="button" id="share-dropdown-btn" onclick="toggleShareDropdown()"
-                                class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-left flex items-center justify-between hover:bg-white hover:border-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all">
-                            <div id="share-dropdown-label" class="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
-                                <span class="text-slate-400">Loading members…</span>
-                            </div>
-                            <svg id="share-dropdown-chevron" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400 transition-transform duration-200 flex-shrink-0 ml-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
+        <!-- ── Modern Expenses Data Table Container ────────────────────────── -->
+        <div id="expense-table-card" class="rounded-3xl border border-slate-200/80 bg-white shadow-xs overflow-hidden transition-[border-color,box-shadow] duration-150 ease-out">
+            <!-- Desktop Table View (>= sm) -->
+            <div class="hidden sm:block overflow-x-auto min-w-full">
+                <table class="min-w-full divide-y divide-slate-100 text-left text-sm">
+                    <thead class="bg-slate-50/80 text-[11px] uppercase tracking-wider font-bold text-slate-500 select-none">
+                        <tr>
+                            <th scope="col" class="py-3.5 pl-5 sm:pl-6 pr-4">Expense</th>
+                            <th scope="col" class="py-3.5 px-4 hidden md:table-cell">Paid By</th>
+                            <th scope="col" class="py-3.5 px-4">Date</th>
+                            <th scope="col" class="py-3.5 px-4">Status</th>
+                            <th scope="col" class="py-3.5 px-4 text-right">Amount</th>
+                            <th scope="col" class="py-3.5 pl-4 pr-5 sm:pr-6 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expense-table-body" class="divide-y divide-slate-100 bg-white">
+                        <!-- Dynamic rows loaded via fetchExpenses() -->
+                    </tbody>
+                </table>
+            </div>
 
-                        <!-- Dropdown Menu Content -->
-                        <div id="share-dropdown-menu"
-                             class="absolute left-0 right-0 mt-1.5 z-30 hidden rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden transition-all">
-                            <!-- Search & Quick Actions -->
-                            <div class="p-2 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
-                                <div class="relative flex-1">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                    </svg>
-                                    <input id="share-member-search" type="text" placeholder="Search members…" oninput="filterShareMembers(this.value)"
-                                           class="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 py-1.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-200" />
-                                </div>
-                                <div class="flex items-center gap-1.5 flex-shrink-0">
-                                    <button type="button" onclick="selectAllShareMembers(true)" class="rounded-md px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50 transition-colors">All</button>
-                                    <span class="text-slate-200">|</span>
-                                    <button type="button" onclick="selectAllShareMembers(false)" class="rounded-md px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 transition-colors">Clear</button>
-                                </div>
-                            </div>
+            <!-- Mobile Vertical List View (< sm) -->
+            <div id="expense-mobile-list" class="sm:hidden divide-y divide-slate-100 bg-white">
+                <!-- Dynamic mobile vertical items loaded via fetchExpenses() -->
+            </div>
 
-                            <!-- Member List Items -->
-                            <div id="exp-share-members" class="max-h-48 overflow-y-auto p-1.5 space-y-0.5">
-                                <p class="text-xs text-slate-400 p-3 text-center">Loading members…</p>
-                            </div>
-
-                            <!-- Dropdown Footer -->
-                            <div class="px-3 py-2 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs text-slate-500">
-                                <span id="share-selected-summary">0 selected</span>
-                                <button type="button" onclick="closeShareDropdown()" class="font-semibold text-brand-600 hover:text-brand-700">Done</button>
-                            </div>
-                        </div>
-                    </div>
-                    <p class="text-xs text-slate-400 mt-1">Select participants sharing this expense.</p>
+            <!-- Empty Filtered Results State -->
+            <div id="expense-empty-state" class="hidden py-16 px-4 text-center">
+                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
                 </div>
-                <button id="save-expense-btn" onclick="saveExpense()"
-                        class="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60 disabled:cursor-not-allowed transition-all">
-                    Add expense
+                <h3 class="text-base font-bold text-slate-800">No matching expenses</h3>
+                <p class="mt-1 text-xs text-slate-500 max-w-sm mx-auto">Try adjusting your search keywords or filter tab to find what you are looking for.</p>
+                <button type="button" onclick="resetFilters()" class="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 motion-safe:enabled:active:scale-[0.96] transition-[background-color,border-color,transform,box-shadow] duration-150 ease-out shadow-xs">
+                    Clear Filters
                 </button>
             </div>
+
+            <!-- Pagination & Footer -->
+            <div id="expense-pagination-container" class="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-100 px-5 sm:px-6 py-4 bg-slate-50/50">
+                <div class="flex items-center gap-3 text-xs text-slate-500 w-full sm:w-auto justify-between sm:justify-start">
+                    <span id="pagination-info">Showing 0 to 0 of 0 expenses</span>
+                    <span class="text-slate-300 hidden sm:inline">&bull;</span>
+                    <div class="flex items-center gap-1.5">
+                        <label for="page-size-select" class="text-slate-400">Show:</label>
+                        <select id="page-size-select" onchange="changePageSize(this.value)" class="rounded-lg border border-slate-200 bg-white py-1 px-2 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none shadow-xs">
+                            <option value="5">5</option>
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1" id="pagination-controls">
+                    <!-- Pagination buttons -->
+                </div>
+            </div>
         </div>
-    </div>
+    }
 </div>
 
 @if (!isDefault && isCreator)
 {
 <!-- ── Edit List Modal ───────────────────────────────────────────────────── -->
-<div id="edit-list-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4">
-    <div class="w-full max-w-sm rounded-2xl bg-white shadow-2xl overflow-hidden">
-        <div class="h-1 bg-gradient-to-r from-brand-500 to-indigo-400"></div>
+<div id="edit-list-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm px-4">
+    <div class="w-full max-w-sm rounded-3xl bg-white shadow-2xl overflow-hidden border border-slate-100">
+        <div class="h-2 bg-gradient-to-r from-brand-600 to-indigo-500"></div>
         <div class="px-6 py-6">
             <div class="flex items-center justify-between mb-5">
                 <h2 class="text-lg font-bold text-slate-900">Rename List</h2>
-                <button onclick="closeModal('edit-list-modal')" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeModal('edit-list-modal')" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
             </div>
-            <div id="edit-list-error" class="hidden mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-2 text-sm text-red-700"></div>
+            <div id="edit-list-error" class="hidden mb-4 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2 text-sm text-rose-700"></div>
             <div class="space-y-4">
                 <input id="edit-list-name" type="text" value="@ViewData["ListName"]"
-                       class="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all" />
+                       class="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-4 py-2.5 text-sm text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-[border-color,background-color,box-shadow] duration-150 ease-out shadow-sm" />
                 <button onclick="saveListEdit()"
-                       class="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 transition-all">
-                    Save
+                       class="w-full rounded-xl bg-brand-600 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 motion-safe:enabled:active:scale-[0.96] transition-[background-color,transform,box-shadow] duration-150 ease-out shadow-sm shadow-brand-500/20">
+                    Save Changes
                 </button>
             </div>
         </div>
@@ -354,212 +255,483 @@
     const GROUP_ID        = @groupId;
     const CURRENT_USER_ID = @currentUserId;
 
-    let _groupMembers = [];   // cached member list from API
+    let currentStatus   = 'all';
+    let currentSearch   = '';
+    let currentPage     = 1;
+    let currentPageSize = 10;
+    let isFetching      = false;
+    let searchTimeout   = null;
 
-    // ── Modal helpers ──────────────────────────────────────────────────────────
-    function openAddExpenseModal() {
-        document.getElementById('add-expense-modal').classList.replace('hidden','flex');
-        closeShareDropdown();
-        loadMembersForModal();
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     }
-    function openEditModal() {
-        const el = document.getElementById('edit-list-modal');
-        if (el) el.classList.replace('hidden','flex');
-    }
-    function closeModal(id) {
-        const el = document.getElementById(id);
-        if (el) el.classList.replace('flex','hidden');
-        if (id === 'add-expense-modal') closeShareDropdown();
-    }
-    ['add-expense-modal','edit-list-modal'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-            el.addEventListener('click', function(e) {
-                if (e.target === this) closeModal(id);
-            });
+
+    function renderSkeleton() {
+        const tbody = document.getElementById('expense-table-body');
+        if (tbody) {
+            tbody.innerHTML = Array(4).fill(0).map(() => `
+                <tr class="animate-pulse">
+                    <td class="py-3.5 pl-5 sm:pl-6 pr-4">
+                        <div class="flex items-center gap-3">
+                            <div class="h-10 w-10 rounded-2xl bg-slate-200"></div>
+                            <div class="space-y-2 flex-1">
+                                <div class="h-4 w-32 bg-slate-200 rounded"></div>
+                                <div class="h-3 w-24 bg-slate-100 rounded"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4 hidden md:table-cell">
+                        <div class="flex items-center gap-2">
+                            <div class="h-6 w-6 rounded-full bg-slate-200"></div>
+                            <div class="h-3 w-16 bg-slate-200 rounded"></div>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="h-3 w-14 bg-slate-200 rounded"></div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="h-5 w-16 bg-slate-200 rounded-full"></div>
+                    </td>
+                    <td class="py-3.5 px-4 text-right">
+                        <div class="h-5 w-20 bg-slate-200 rounded ml-auto"></div>
+                    </td>
+                    <td class="py-3.5 pl-4 pr-5 sm:pr-6 text-right">
+                        <div class="h-7 w-20 bg-slate-200 rounded-xl ml-auto"></div>
+                    </td>
+                </tr>
+            `).join('');
         }
-    });
 
-    // ── Dropdown helpers for "Share Among" ─────────────────────────────────────
-    function toggleShareDropdown() {
-        const menu = document.getElementById('share-dropdown-menu');
-        const chevron = document.getElementById('share-dropdown-chevron');
-        if (!menu) return;
-        const isHidden = menu.classList.contains('hidden');
-        if (isHidden) {
-            menu.classList.remove('hidden');
-            if (chevron) chevron.classList.add('rotate-180');
-            const search = document.getElementById('share-member-search');
-            if (search) {
-                search.value = '';
-                filterShareMembers('');
-                setTimeout(() => search.focus(), 50);
-            }
-        } else {
-            closeShareDropdown();
-        }
-    }
-
-    function closeShareDropdown() {
-        const menu = document.getElementById('share-dropdown-menu');
-        const chevron = document.getElementById('share-dropdown-chevron');
-        if (menu) menu.classList.add('hidden');
-        if (chevron) chevron.classList.remove('rotate-180');
-    }
-
-    // Close dropdown on outside click
-    document.addEventListener('click', function(e) {
-        const container = document.getElementById('share-dropdown-container');
-        if (container && !container.contains(e.target)) {
-            closeShareDropdown();
-        }
-    });
-
-    function filterShareMembers(query) {
-        const q = (query || '').toLowerCase().trim();
-        const items = document.querySelectorAll('.share-member-item');
-        items.forEach(el => {
-            const name = el.getAttribute('data-name') || '';
-            el.style.display = name.toLowerCase().includes(q) ? '' : 'none';
-        });
-    }
-
-    function selectAllShareMembers(select) {
-        const checkboxes = document.querySelectorAll('.share-member-cb');
-        checkboxes.forEach(cb => { cb.checked = select; });
-        updateShareDropdownLabel();
-        recalcShare();
-    }
-
-    function updateShareDropdownLabel() {
-        const checked = Array.from(document.querySelectorAll('.share-member-cb:checked'));
-        const total = document.querySelectorAll('.share-member-cb').length;
-        const labelEl = document.getElementById('share-dropdown-label');
-        const summaryEl = document.getElementById('share-selected-summary');
-
-        if (summaryEl) summaryEl.textContent = `${checked.length} of ${total} selected`;
-
-        if (!labelEl) return;
-
-        if (checked.length === 0) {
-            labelEl.innerHTML = '<span class="text-red-500 font-medium">None selected</span>';
-        } else if (checked.length === total && total > 0) {
-            labelEl.innerHTML = `<span class="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                </svg>
-                All Members (${total})
-            </span>`;
-        } else if (checked.length === 1) {
-            const name = checked[0].closest('.share-member-item')?.getAttribute('data-name') || '1 member';
-            labelEl.innerHTML = `<span class="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">${name}</span>`;
-        } else {
-            labelEl.innerHTML = `<span class="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">${checked.length} of ${total} selected</span>`;
-        }
-    }
-
-    // ── Load members for "Paid By" and "Share Among" ──────────────────────────
-    async function loadMembersForModal() {
-        if (_groupMembers.length > 0) { populateMemberSelectors(); return; }
-        try {
-            const res = await api.getGroupMembers(GROUP_ID);
-            _groupMembers = res.data;
-            populateMemberSelectors();
-        } catch {
-            document.getElementById('add-expense-error').textContent = 'Failed to load members.';
-            document.getElementById('add-expense-error').classList.remove('hidden');
-        }
-    }
-
-    function populateMemberSelectors() {
-        // Paid By dropdown
-        const paidByEl = document.getElementById('exp-paid-by');
-        paidByEl.innerHTML = _groupMembers.map(m =>
-            `<option value="${m.userId}" ${m.userId === CURRENT_USER_ID ? 'selected' : ''}>${m.fullName}${m.userId === CURRENT_USER_ID ? ' (you)' : ''}</option>`
-        ).join('');
-
-        // Share Among dropdown items — default all checked
-        const shareEl = document.getElementById('exp-share-members');
-        shareEl.innerHTML = _groupMembers.map(m =>
-            `<label class="share-member-item flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors" data-name="${m.fullName}">
-                <div class="flex items-center gap-2.5">
-                    <input type="checkbox" class="share-member-cb h-4 w-4 rounded text-brand-600 focus:ring-brand-500"
-                           value="${m.userId}" checked onchange="updateShareDropdownLabel(); recalcShare();" />
-                    <div class="h-6 w-6 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
-                        ${(m.fullName[0] || 'U').toUpperCase()}
+        const mobileList = document.getElementById('expense-mobile-list');
+        if (mobileList) {
+            mobileList.innerHTML = Array(4).fill(0).map(() => `
+                <div class="p-4 animate-pulse space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3 flex-1 min-w-0">
+                            <div class="h-10 w-10 rounded-2xl bg-slate-200 shrink-0"></div>
+                            <div class="space-y-2 flex-1 min-w-0">
+                                <div class="h-4 w-28 bg-slate-200 rounded"></div>
+                                <div class="h-3 w-36 bg-slate-100 rounded"></div>
+                                <div class="h-3 w-24 bg-slate-100 rounded"></div>
+                            </div>
+                        </div>
+                        <div class="space-y-1.5 flex flex-col items-end shrink-0">
+                            <div class="h-4 w-16 bg-slate-200 rounded"></div>
+                            <div class="h-4 w-12 bg-slate-100 rounded-full"></div>
+                        </div>
                     </div>
-                    <span class="text-sm font-medium text-slate-800">${m.fullName}${m.userId === CURRENT_USER_ID ? ' <span class="text-xs text-brand-500 font-semibold">(you)</span>' : ''}</span>
+                    <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+                        <div class="h-7 w-16 bg-slate-200 rounded-xl"></div>
+                        <div class="h-7 w-16 bg-slate-200 rounded-xl"></div>
+                    </div>
                 </div>
-             </label>`
-        ).join('');
-
-        updateShareDropdownLabel();
-        recalcShare();
+            `).join('');
+        }
     }
 
-    // ── Recalculate per-person share (live preview) ───────────────────────────
-    function recalcShare() {
-        const amount         = parseFloat(document.getElementById('exp-amount').value) || 0;
-        const excludePayer   = document.getElementById('exp-exclude-payer').checked;
-        const paidByUserId   = parseInt(document.getElementById('exp-paid-by').value) || 0;
-        const checked        = Array.from(document.querySelectorAll('.share-member-cb:checked'));
-        const shareEl        = document.getElementById('share-calc');
-
-        if (amount <= 0) {
-            shareEl.textContent = '';
-            return;
+    function getSettleActionHtml(item) {
+        if (item.amIPayer && item.remainingSharesCount > 0) {
+            if (item.singleRemainingRecordId) {
+                return `
+                    <button class="settle-btn inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 motion-safe:enabled:active:scale-[0.96] transition-[background-color,transform,box-shadow] duration-150 ease-out text-center whitespace-nowrap"
+                            data-record-id="${item.singleRemainingRecordId}"
+                            onclick="settleShare(this)"
+                            title="Confirm ${escapeHtml(item.singleRemainingUserName || 'member')} settled">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                        </svg>
+                        <span>Settle</span>
+                    </button>`;
+            } else {
+                return `
+                    <a href="/Expenses/Details/${item.id}"
+                       class="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 motion-safe:active:scale-[0.96] transition-[background-color,transform,box-shadow] duration-150 ease-out text-center whitespace-nowrap"
+                       title="Choose member to settle">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                        </svg>
+                        <span>Settle (${item.remainingSharesCount})</span>
+                    </a>`;
+            }
+        } else if (item.isAllSettled) {
+            return `
+                <span class="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 whitespace-nowrap">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                    </svg>
+                    <span>Settled</span>
+                </span>`;
         }
-
-        if (excludePayer) {
-            const othersCount = checked.filter(c => parseInt(c.value) !== paidByUserId).length;
-            shareEl.innerHTML = `<span class="text-blue-600 font-semibold">Payer treats (${othersCount} member${othersCount === 1 ? '' : 's'} owe 0 ks)</span>`;
-            return;
-        }
-
-        let participants = checked.map(c => parseInt(c.value));
-        if (participants.length === 0) {
-            shareEl.textContent = '';
-            return;
-        }
-        const perPerson = (amount / participants.length).toLocaleString(undefined, { maximumFractionDigits: 0 });
-        shareEl.textContent = `${perPerson} ks / person (${participants.length} people)`;
+        return '';
     }
 
-    // ── Add Expense ───────────────────────────────────────────────────────────
-    async function saveExpense() {
-        const name        = document.getElementById('exp-name').value.trim();
-        const description = document.getElementById('exp-description').value.trim() || null;
-        const amount      = parseFloat(document.getElementById('exp-amount').value);
-        const paidByUserId = parseInt(document.getElementById('exp-paid-by').value);
-        const excludePayer = document.getElementById('exp-exclude-payer').checked;
-        const errBox      = document.getElementById('add-expense-error');
-        const btn         = document.getElementById('save-expense-btn');
+    function renderRow(item) {
+        const treatBadgeHtml = item.treatBadge
+            ? `<span class="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 whitespace-nowrap">${escapeHtml(item.treatBadge)}</span>`
+            : '';
+        const settleActionHtml = getSettleActionHtml(item);
 
-        const selectedIds = Array.from(document.querySelectorAll('.share-member-cb:checked'))
-                                 .map(c => parseInt(c.value));
+        return `
+            <tr class="hover:bg-slate-50/80 transition-colors ${item.borderAccent} ${item.isAllSettled ? 'opacity-80' : 'opacity-100'}">
+                <td class="py-3.5 pl-5 sm:pl-6 pr-4">
+                    <div class="flex items-center gap-3">
+                        <div class="shrink-0">
+                            ${item.categoryIconHtml}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <a href="/Expenses/Details/${item.id}"
+                                   class="font-bold text-slate-900 hover:text-brand-600 transition-colors text-sm truncate max-w-[200px] sm:max-w-xs">
+                                    ${escapeHtml(item.name)}
+                                </a>
+                                ${treatBadgeHtml}
+                            </div>
+                            <div class="mt-0.5 text-xs ${item.userSplitClass}">
+                                ${escapeHtml(item.userSplitSummary)}
+                            </div>
+                            <div class="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400 md:hidden">
+                                <span>Paid by <strong class="text-slate-600">${escapeHtml(item.paidByUserName)}</strong></span>
+                                <span>&bull;</span>
+                                <span>${escapeHtml(item.relativeDate)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </td>
+                <td class="py-3.5 px-4 hidden md:table-cell whitespace-nowrap">
+                    <div class="flex items-center gap-2">
+                        <div class="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-brand-700 text-[11px] font-bold">
+                            ${escapeHtml(item.paidByUserInitial)}
+                        </div>
+                        <span class="text-xs font-semibold text-slate-700 truncate max-w-[120px]">
+                            ${escapeHtml(item.paidByUserName)}
+                        </span>
+                    </div>
+                </td>
+                <td class="py-3.5 px-4 whitespace-nowrap">
+                    <span class="text-xs font-medium text-slate-500">${escapeHtml(item.relativeDate)}</span>
+                </td>
+                <td class="py-3.5 px-4 whitespace-nowrap">
+                    <span class="inline-flex rounded-full border px-2.5 py-0.5 text-[11px] sm:text-xs font-semibold ${item.statusBadgeClass}">
+                        ${escapeHtml(item.statusLabel)}
+                    </span>
+                </td>
+                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                    <span class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                        ${item.amountFormatted}
+                    </span>
+                    <span class="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase ml-1">MMK</span>
+                </td>
+                <td class="py-3.5 pl-4 pr-5 sm:pr-6 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5 justify-end">
+                        <a href="/Expenses/Details/${item.id}"
+                           class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-brand-600 motion-safe:active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ease-out shadow-xs"
+                           title="View breakdown">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                            <span>Detail</span>
+                        </a>
+                        ${settleActionHtml}
+                    </div>
+                </td>
+            </tr>
+        `;
+    }
 
-        errBox.classList.add('hidden');
-        if (!name)          { errBox.textContent = 'Name is required.'; errBox.classList.remove('hidden'); return; }
-        if (!amount || amount < 1) { errBox.textContent = 'Enter a valid amount.'; errBox.classList.remove('hidden'); return; }
-        if (!paidByUserId)  { errBox.textContent = 'Please select who paid.'; errBox.classList.remove('hidden'); return; }
-        if (selectedIds.length === 0) { errBox.textContent = 'Select at least one share member.'; errBox.classList.remove('hidden'); return; }
+    function renderMobileItem(item) {
+        const treatBadgeHtml = item.treatBadge
+            ? `<span class="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 whitespace-nowrap">${escapeHtml(item.treatBadge)}</span>`
+            : '';
+        const settleActionHtml = getSettleActionHtml(item);
 
-        btn.disabled = true; btn.textContent = 'Adding…';
+        return `
+            <div class="p-4 ${item.borderAccent} ${item.isAllSettled ? 'opacity-80' : 'opacity-100'} hover:bg-slate-50/60 transition-[background-color] duration-150 ease-out">
+                <div class="flex items-start gap-3">
+                    <div class="shrink-0 mt-0.5">
+                        ${item.categoryIconHtml}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <!-- Title & Amount row -->
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                                <a href="/Expenses/Details/${item.id}"
+                                   class="font-bold text-slate-900 hover:text-brand-600 transition-colors text-sm truncate max-w-[170px]">
+                                    ${escapeHtml(item.name)}
+                                </a>
+                                ${treatBadgeHtml}
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="text-sm font-extrabold text-slate-900 tracking-tight">
+                                    ${item.amountFormatted}
+                                </span>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase ml-0.5">MMK</span>
+                            </div>
+                        </div>
+
+                        <!-- Paid By & Date -->
+                        <div class="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500 flex-wrap">
+                            <div class="flex items-center gap-1">
+                                <span class="flex h-4 w-4 items-center justify-center rounded-full bg-brand-100 text-brand-700 text-[9px] font-bold">
+                                    ${escapeHtml(item.paidByUserInitial)}
+                                </span>
+                                <span>Paid by <strong class="text-slate-700 font-semibold">${escapeHtml(item.paidByUserName)}</strong></span>
+                            </div>
+                            <span class="text-slate-300">&bull;</span>
+                            <span>${escapeHtml(item.relativeDate)}</span>
+                        </div>
+
+                        <!-- User Split Summary -->
+                        <div class="mt-1.5 text-xs ${item.userSplitClass}">
+                            ${escapeHtml(item.userSplitSummary)}
+                        </div>
+
+                        <!-- Status Badge & Actions -->
+                        <div class="mt-3 pt-2.5 border-t border-slate-100/80 flex items-center justify-between gap-2">
+                            <span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${item.statusBadgeClass}">
+                                ${escapeHtml(item.statusLabel)}
+                            </span>
+                            <div class="inline-flex items-center gap-1.5">
+                                <a href="/Expenses/Details/${item.id}"
+                                   class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-brand-600 motion-safe:active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ease-out shadow-xs"
+                                   title="View breakdown">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    <span>Detail</span>
+                                </a>
+                                ${settleActionHtml}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderPagination(data) {
+        const info = document.getElementById('pagination-info');
+        const controls = document.getElementById('pagination-controls');
+        if (!info || !controls) return;
+
+        const start = data.totalCount === 0 ? 0 : (data.pageNumber - 1) * data.pageSize + 1;
+        const end = Math.min(data.pageNumber * data.pageSize, data.totalCount);
+        info.textContent = `Showing ${start} to ${end} of ${data.totalCount} expense${data.totalCount !== 1 ? 's' : ''}`;
+
+        if (data.totalPages <= 1) {
+            controls.innerHTML = '';
+            return;
+        }
+
+        let buttonsHtml = '';
+
+        const prevDisabled = data.pageNumber <= 1;
+        buttonsHtml += `
+            <button type="button" onclick="goToPage(${data.pageNumber - 1})" ${prevDisabled ? 'disabled' : ''}
+                    class="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-35 disabled:cursor-not-allowed shadow-xs transition-colors">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+        `;
+
+        const total = data.totalPages;
+        const current = data.pageNumber;
+        let pages = [];
+
+        if (total <= 7) {
+            for (let i = 1; i <= total; i++) pages.push(i);
+        } else {
+            pages.push(1);
+            if (current > 3) pages.push('...');
+            const startP = Math.max(2, current - 1);
+            const endP = Math.min(total - 1, current + 1);
+            for (let i = startP; i <= endP; i++) pages.push(i);
+            if (current < total - 2) pages.push('...');
+            pages.push(total);
+        }
+
+        pages.forEach(p => {
+            if (p === '...') {
+                buttonsHtml += `<span class="h-8 w-8 flex items-center justify-center text-xs text-slate-400 select-none">…</span>`;
+            } else if (p === current) {
+                buttonsHtml += `
+                    <button type="button" class="h-8 w-8 rounded-lg bg-brand-600 text-white font-bold text-xs shadow-xs">
+                        ${p}
+                    </button>`;
+            } else {
+                buttonsHtml += `
+                    <button type="button" onclick="goToPage(${p})"
+                            class="h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-xs transition-colors">
+                        ${p}
+                    </button>`;
+            }
+        });
+
+        const nextDisabled = data.pageNumber >= data.totalPages;
+        buttonsHtml += `
+            <button type="button" onclick="goToPage(${data.pageNumber + 1})" ${nextDisabled ? 'disabled' : ''}
+                    class="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-35 disabled:cursor-not-allowed shadow-xs transition-colors">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+        `;
+
+        controls.innerHTML = buttonsHtml;
+    }
+
+    function renderTableData(data) {
+        const tbody = document.getElementById('expense-table-body');
+        const mobileList = document.getElementById('expense-mobile-list');
+        const emptyState = document.getElementById('expense-empty-state');
+        const paginationContainer = document.getElementById('expense-pagination-container');
+
+        // Update tab count badges
+        const tabAllCount = document.getElementById('tab-all-count');
+        if (tabAllCount) tabAllCount.textContent = `(${data.allCount})`;
+
+        const tabUnsettledCount = document.getElementById('tab-unsettled-count');
+        if (tabUnsettledCount) tabUnsettledCount.textContent = `(${data.unsettledCount})`;
+
+        const tabSettledCount = document.getElementById('tab-settled-count');
+        if (tabSettledCount) tabSettledCount.textContent = `(${data.settledCount})`;
+
+        // Update page header counters
+        const headerTotalCount = document.getElementById('header-total-count');
+        if (headerTotalCount) headerTotalCount.textContent = `${data.allCount} expense${data.allCount !== 1 ? 's' : ''}`;
+
+        const headerTotalSpent = document.getElementById('header-total-spent');
+        if (headerTotalSpent) headerTotalSpent.textContent = `${data.totalSpentFormatted} MMK`;
+
+        const remainingCountEl = document.getElementById('remaining-count');
+        if (remainingCountEl) remainingCountEl.textContent = data.unsettledCount;
+
+        if (!data.items || data.items.length === 0) {
+            if (tbody) tbody.innerHTML = '';
+            if (mobileList) mobileList.innerHTML = '';
+            emptyState.classList.remove('hidden');
+            paginationContainer.classList.add('hidden');
+            return;
+        }
+
+        emptyState.classList.add('hidden');
+        paginationContainer.classList.remove('hidden');
+
+        if (tbody) tbody.innerHTML = data.items.map(renderRow).join('');
+        if (mobileList) mobileList.innerHTML = data.items.map(renderMobileItem).join('');
+
+        renderPagination(data);
+    }
+
+    async function fetchExpenses() {
+        if (isFetching) return;
+        isFetching = true;
+        renderSkeleton();
+
         try {
-            await api.createExpense(LIST_ID, GROUP_ID, name, description, amount, paidByUserId, selectedIds, excludePayer);
-            showToast('Expense added!', 'success');
-            closeModal('add-expense-modal');
-            window.location.reload();
-        } catch(e) {
-            errBox.textContent = e.response?.data?.message ?? 'Failed to add expense.';
-            errBox.classList.remove('hidden');
-            btn.disabled = false; btn.textContent = 'Add expense';
+            const res = await api.getPagedExpenses(LIST_ID, {
+                status: currentStatus,
+                search: currentSearch,
+                pageNumber: currentPage,
+                pageSize: currentPageSize
+            });
+
+            const data = res.data;
+            renderTableData(data);
+        } catch (err) {
+            console.error('Failed to fetch expenses', err);
+            const tbody = document.getElementById('expense-table-body');
+            if (tbody) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-xs text-rose-500 font-semibold">
+                            Failed to load expenses.
+                            <button onclick="fetchExpenses()" class="underline font-bold ml-1 text-brand-600">Retry</button>
+                        </td>
+                    </tr>`;
+            }
+            const mobileList = document.getElementById('expense-mobile-list');
+            if (mobileList) {
+                mobileList.innerHTML = `
+                    <div class="py-10 text-center text-xs text-rose-500 font-semibold">
+                        Failed to load expenses.
+                        <button onclick="fetchExpenses()" class="underline font-bold ml-1 text-brand-600">Retry</button>
+                    </div>`;
+            }
+        } finally {
+            isFetching = false;
         }
     }
 
-    // ── Settle Share (cash confirmed by payer) ────────────────────────────────
+    function setExpenseFilter(status) {
+        currentStatus = status;
+        currentPage = 1;
+
+        document.querySelectorAll('.expense-filter-btn').forEach(btn => {
+            if (btn.getAttribute('data-status') === status) {
+                btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
+                btn.classList.remove('text-slate-600', 'font-semibold');
+            } else {
+                btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
+                btn.classList.add('text-slate-600', 'font-semibold');
+            }
+        });
+
+        fetchExpenses();
+    }
+
+    function onSearchInput(val) {
+        const clearBtn = document.getElementById('clear-search-btn');
+        if (clearBtn) {
+            if (val && val.length > 0) clearBtn.classList.remove('hidden');
+            else clearBtn.classList.add('hidden');
+        }
+
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            currentSearch = (val || '').trim();
+            currentPage = 1;
+            fetchExpenses();
+        }, 300);
+    }
+
+    function clearSearch() {
+        const input = document.getElementById('expense-search-input');
+        if (input) input.value = '';
+        const clearBtn = document.getElementById('clear-search-btn');
+        if (clearBtn) clearBtn.classList.add('hidden');
+        currentSearch = '';
+        currentPage = 1;
+        fetchExpenses();
+    }
+
+    function resetFilters() {
+        currentSearch = '';
+        const input = document.getElementById('expense-search-input');
+        if (input) input.value = '';
+        const clearBtn = document.getElementById('clear-search-btn');
+        if (clearBtn) clearBtn.classList.add('hidden');
+        setExpenseFilter('all');
+    }
+
+    function goToPage(p) {
+        currentPage = p;
+        fetchExpenses();
+    }
+
+    function changePageSize(size) {
+        currentPageSize = parseInt(size, 10) || 10;
+        currentPage = 1;
+        fetchExpenses();
+    }
+
+    // Settle single share via API and live refresh table
     async function settleShare(btn) {
-        const recordId = parseInt(btn.dataset.recordId);
+        const recordId = parseInt(btn.dataset.recordId, 10);
         const originalHtml = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = `
@@ -567,20 +739,11 @@
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            <span>Confirming…</span>`;
+            <span>Settling…</span>`;
         try {
             await api.settleShare(recordId, LIST_ID, GROUP_ID);
-            showToast('Settled!', 'success');
-            // Instant local optimistic update while SignalR message propagates
-            const row = document.getElementById(`record-${recordId}`);
-            if (row) {
-                const badgeEl = row.querySelector('.status-badge') || row.querySelector('.rounded-full');
-                if (badgeEl) {
-                    badgeEl.textContent = 'Settled';
-                    badgeEl.className = 'status-badge rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700';
-                }
-                btn.remove();
-            }
+            showToast('Share settled successfully!', 'success');
+            fetchExpenses();
         } catch(e) {
             showToast(e.response?.data?.message ?? 'Failed to confirm.', 'error');
             btn.disabled = false;
@@ -588,7 +751,16 @@
         }
     }
 
-    // ── Edit List ─────────────────────────────────────────────────────────────
+    // Rename List
+    function openEditModal() {
+        const el = document.getElementById('edit-list-modal');
+        if (el) el.classList.replace('hidden','flex');
+    }
+    function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.replace('flex','hidden');
+    }
+
     async function saveListEdit() {
         const name = document.getElementById('edit-list-name').value.trim();
         const errBox = document.getElementById('edit-list-error');
@@ -604,7 +776,7 @@
         }
     }
 
-    // ── Delete List ───────────────────────────────────────────────────────────
+    // Delete List
     async function confirmDelete() {
         if (!confirm('Delete this list? All expenses inside will also be deleted.')) return;
         try {
@@ -616,10 +788,21 @@
         }
     }
 
-    // ── SignalR: join list group & register current user ───────────────────────
+    // SignalR registration & auto-refresh
     window._signalRConfig = { groupId: GROUP_ID, listId: LIST_ID, currentUserId: CURRENT_USER_ID };
     if (typeof window.joinSignalRListGroup === 'function') {
         window.joinSignalRListGroup(GROUP_ID, LIST_ID);
     }
+
+    // Hook live SignalR updates to refresh table
+    if (window.expenseHubConnection) {
+        window.expenseHubConnection.on("ShareSettled", () => fetchExpenses());
+        window.expenseHubConnection.on("RemainingCountChanged", () => fetchExpenses());
+    }
+
+    // Initial load
+    document.addEventListener('DOMContentLoaded', () => {
+        fetchExpenses();
+    });
 </script>
 }

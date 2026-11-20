@@ -119,7 +119,7 @@
         if (countEl) countEl.textContent = remainingCount;
         if (badgeEl) {
             if (typeof remainingAmount !== 'undefined') {
-                badgeEl.innerHTML = `<span id="remaining-count">${remainingCount}</span> remaining &bull; ${formatAmount(remainingAmount)} ks`;
+                badgeEl.innerHTML = `<span id="remaining-count">${remainingCount}</span> remaining &bull; ${formatAmount(remainingAmount)} MMK`;
             } else {
                 badgeEl.innerHTML = `<span id="remaining-count">${remainingCount}</span> remaining`;
             }

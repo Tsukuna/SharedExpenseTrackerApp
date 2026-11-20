@@ -55,7 +55,6 @@ public class GroupsController : Controller
             return View();
         }
 
-        // After creating the group, redirect to create the first (default) list
         return RedirectToAction("Create", "Lists", new { groupId = result.Data!.Id, isFirst = true });
     }
 
