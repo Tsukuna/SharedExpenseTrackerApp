@@ -68,6 +68,26 @@
                 </div>
             </div>
 
+            <!-- Category -->
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Category <span class="text-slate-400 font-normal lowercase">(optional)</span></label>
+                <div class="flex flex-wrap gap-2" id="category-chips">
+                    @{
+                        var standardCategories = new[] { "Food", "Drinks", "Coffee", "Groceries", "Transport", "Utilities", "Wifi", "Entertainment", "Housing", "Health", "General" };
+                    }
+                    @foreach (var cat in standardCategories)
+                    {
+                        <button type="button"
+                                data-cat="@cat"
+                                onclick="selectCategory('@cat')"
+                                class="cat-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-[border-color,background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.96] shadow-2xs">
+                            @IconHelper.ChipIcon(cat, "h-3.5 w-3.5 text-slate-400")
+                            <span>@cat</span>
+                        </button>
+                    }
+                </div>
+            </div>
+
             <!-- Notes -->
             <div>
                 <label for="exp-notes" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Notes <span class="text-slate-400 font-normal lowercase">(optional)</span></label>
@@ -420,7 +440,7 @@
                     selectedIds,
                     isTreat,                  // excludePayerFromShare
                     isTreat ? amount : null,  // treatedAmount (full treat covers 100%)
-                    null                      // category
+                    selectedCategory || null  // category
                 );
                 showToast('Expense added successfully!', 'success');
                 setTimeout(() => { window.location.href = `/Lists/Details/${LIST_ID}`; }, 600);
@@ -437,9 +457,40 @@
             }
         }
 
+        // Category Selection
+        let selectedCategory = '';
+
+        function selectCategory(cat) {
+            selectedCategory = selectedCategory === cat ? '' : cat;
+            updateCategoryChips();
+        }
+
+        function updateCategoryChips() {
+            document.querySelectorAll('.cat-chip').forEach(btn => {
+                const cat = btn.getAttribute('data-cat');
+                const isSelected = cat === selectedCategory;
+                if (isSelected) {
+                    btn.className = 'cat-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-brand-500 bg-brand-50/70 text-xs font-bold text-brand-700 shadow-xs ring-1 ring-brand-500/30 transition-[border-color,background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.96]';
+                    const icon = btn.querySelector('svg');
+                    if (icon) {
+                        icon.classList.remove('text-slate-400');
+                        icon.classList.add('text-brand-600');
+                    }
+                } else {
+                    btn.className = 'cat-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-[border-color,background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.96] shadow-2xs';
+                    const icon = btn.querySelector('svg');
+                    if (icon) {
+                        icon.classList.remove('text-brand-600');
+                        icon.classList.add('text-slate-400');
+                    }
+                }
+            });
+        }
+
         // Initialize state on page load
         document.addEventListener("DOMContentLoaded", function() {
             handleInputsChanged();
+            updateCategoryChips();
         });
     </script>
 }

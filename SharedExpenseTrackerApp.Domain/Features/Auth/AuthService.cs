@@ -1,24 +1,17 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.IdentityModel.Tokens;
 using SharedExpenseTrackerApp.Database.AppDbContextModels;
 using SharedExpenseTrackerApp.Domain.Models.Auth;
 using SharedExpenseTrackerApp.Domain.Shared;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
 
 namespace SharedExpenseTrackerApp.Domain.Features.Auth;
 
 public class AuthService : IAuthService
 {
     private readonly AppDbContext _dbContext;
-    private readonly IConfiguration _configuration;
 
-    public AuthService(AppDbContext dbContext, IConfiguration configuration)
+    public AuthService(AppDbContext dbContext)
     {
         _dbContext = dbContext;
-        _configuration = configuration;
     }
 
     public async Task<Result<LoginRespModel>> LoginAsync(LoginReqModel request, CancellationToken ct = default)
@@ -38,19 +31,16 @@ public class AuthService : IAuthService
             if (!BCrypt.Net.BCrypt.Verify(request.Password, user.Password))
                 return Result<LoginRespModel>.ValidationError("Invalid password.");
 
-            var token = GenerateJwtToken(user);
-
             return Result<LoginRespModel>.Success(new LoginRespModel
             {
                 Id = user.Id,
                 FullName = user.FullName,
-                PhoneNumber = user.PhoneNumber,
-                Token = token
+                PhoneNumber = user.PhoneNumber
             }, "Login successful.");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result<LoginRespModel>.SystemError($"An error occurred during login: {ex.Message}");
+            return Result<LoginRespModel>.SystemError("An unexpected error occurred during login. Please try again.");
         }
     }
 
@@ -64,6 +54,8 @@ public class AuthService : IAuthService
                 return Result<string>.ValidationError("Phone number is required.");
             if (string.IsNullOrWhiteSpace(request.Password))
                 return Result<string>.ValidationError("Password is required.");
+            if (request.Password.Length < 8)
+                return Result<string>.ValidationError("Password must be at least 6 characters.");
             if (string.IsNullOrWhiteSpace(request.ConfirmPassword))
                 return Result<string>.ValidationError("Confirm password is required.");
             if (request.Password != request.ConfirmPassword)
@@ -91,9 +83,13 @@ public class AuthService : IAuthService
 
             return Result<string>.Success("Registration successful.");
         }
-        catch (Exception ex)
+        catch (DbUpdateException)
         {
-            return Result<string>.SystemError($"An error occurred during registration: {ex.Message}");
+            return Result<string>.ValidationError("Phone number is already registered.");
+        }
+        catch (Exception)
+        {
+            return Result<string>.SystemError("An unexpected error occurred during registration. Please try again.");
         }
     }
 
@@ -116,12 +112,13 @@ public class AuthService : IAuthService
                 CreatedAt = user.CreatedAt
             });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result<UserProfileRespModel>.SystemError($"An error occurred: {ex.Message}");
+            return Result<UserProfileRespModel>.SystemError("An unexpected error occurred. Please try again.");
         }
     }
 
+    // shortcut: no OTP verification on password reset yet, upgrade to Gmail OTP before public release
     public async Task<Result<string>> ForgotPasswordAsync(ForgotPasswordReqModel request, CancellationToken ct = default)
     {
         try
@@ -130,12 +127,12 @@ public class AuthService : IAuthService
                 return Result<string>.ValidationError("Phone number is required.");
             if (string.IsNullOrWhiteSpace(request.NewPassword))
                 return Result<string>.ValidationError("New password is required.");
+            if (request.NewPassword.Length < 8)
+                return Result<string>.ValidationError("Password must be at least 6 characters.");
             if (string.IsNullOrWhiteSpace(request.ConfirmPassword))
                 return Result<string>.ValidationError("Confirm password is required.");
             if (request.NewPassword != request.ConfirmPassword)
                 return Result<string>.ValidationError("Passwords do not match.");
-            if (request.NewPassword.Length < 6)
-                return Result<string>.ValidationError("Password must be at least 6 characters.");
 
             var user = await _dbContext.TblUsers
                 .FirstOrDefaultAsync(u => u.PhoneNumber == request.PhoneNumber, ct);
@@ -148,31 +145,9 @@ public class AuthService : IAuthService
 
             return Result<string>.Success("Password has been reset successfully. Please sign in with your new password.");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result<string>.SystemError($"An error occurred: {ex.Message}");
+            return Result<string>.SystemError("An unexpected error occurred while resetting password. Please try again.");
         }
-    }
-
-    private string GenerateJwtToken(TblUser user)
-    {
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!));
-        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, user.FullName),
-            new Claim("phone", user.PhoneNumber)
-        };
-
-        var token = new JwtSecurityToken(
-            issuer: _configuration["Jwt:Issuer"],
-            audience: _configuration["Jwt:Audience"],
-            claims: claims,
-            expires: DateTime.UtcNow.AddDays(7),
-            signingCredentials: creds);
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

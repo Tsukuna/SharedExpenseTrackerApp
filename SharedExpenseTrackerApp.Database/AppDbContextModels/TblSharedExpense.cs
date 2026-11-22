@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace SharedExpenseTrackerApp.Database.AppDbContextModels;
@@ -12,6 +12,8 @@ public partial class TblSharedExpense
     public string Name { get; set; } = null!;
 
     public string? Description { get; set; }
+
+    public string? Category { get; set; }
 
     public decimal Amount { get; set; }
 

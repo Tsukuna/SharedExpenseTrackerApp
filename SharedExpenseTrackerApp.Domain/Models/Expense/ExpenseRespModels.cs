@@ -30,6 +30,8 @@ public class ShareRecordRespModel
 {
     public long Id { get; set; }
     public long SharedExpenseId { get; set; }
+    public long ExpenseListId { get; set; }
+    public long GroupId { get; set; }
     public long UserId { get; set; }
     public string UserFullName { get; set; } = null!;
     public decimal Amount { get; set; }

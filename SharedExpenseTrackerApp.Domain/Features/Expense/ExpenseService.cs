@@ -111,14 +111,15 @@ public class ExpenseService : IExpenseService
             var friendlyShares = CalculateFriendlyShares(remainingAmount, splitMembers.Count);
             decimal sharePerPerson = splitMembers.Count > 0 ? Math.Round(remainingAmount / splitMembers.Count, 2) : 0m;
 
-            // Pack category and treat metadata in description if present
-            string storedDescription = FormatDescriptionWithMetadata(request.Description, request.Category, treatedAmount);
+            // Pack treat metadata in description if present
+            string storedDescription = FormatDescriptionWithMetadata(request.Description, treatedAmount);
 
             var expense = new TblSharedExpense
             {
                 ExpenseListId         = listId,
                 Name                  = request.Name.Trim(),
                 Description           = storedDescription,
+                Category              = request.Category?.Trim(),
                 Amount                = request.Amount,
                 PaidByUserId          = request.PaidByUserId,
                 ExcludePayerFromShare = hasTreat || request.ExcludePayerFromShare,
@@ -126,9 +127,6 @@ public class ExpenseService : IExpenseService
                 CreatedUserId         = userId,
                 CreatedAt             = DateTime.UtcNow
             };
-
-            _dbContext.TblSharedExpenses.Add(expense);
-            await _dbContext.SaveChangesAsync(ct);
 
             // Generate Share Records
             var shareRecords = new List<TblShareRecord>();
@@ -138,7 +136,6 @@ public class ExpenseService : IExpenseService
                 // Fully treated by payer
                 shareRecords.Add(new TblShareRecord
                 {
-                    SharedExpenseId   = expense.Id,
                     UserId            = request.PaidByUserId,
                     Amount            = request.Amount,
                     IsPaidFirst       = true,
@@ -150,7 +147,6 @@ public class ExpenseService : IExpenseService
                 {
                     shareRecords.Add(new TblShareRecord
                     {
-                        SharedExpenseId   = expense.Id,
                         UserId            = participantId,
                         Amount            = 0m,
                         IsPaidFirst       = false,
@@ -169,7 +165,6 @@ public class ExpenseService : IExpenseService
 
                 shareRecords.Add(new TblShareRecord
                 {
-                    SharedExpenseId   = expense.Id,
                     UserId            = request.PaidByUserId,
                     Amount            = payerPaidAmount,
                     IsPaidFirst       = true,
@@ -187,7 +182,6 @@ public class ExpenseService : IExpenseService
 
                     shareRecords.Add(new TblShareRecord
                     {
-                        SharedExpenseId   = expense.Id,
                         UserId            = memberId,
                         Amount            = shareAmount,
                         IsPaidFirst       = false,
@@ -197,7 +191,8 @@ public class ExpenseService : IExpenseService
                 }
             }
 
-            _dbContext.TblShareRecords.AddRange(shareRecords);
+            expense.TblShareRecords = shareRecords;
+            _dbContext.TblSharedExpenses.Add(expense);
             await _dbContext.SaveChangesAsync(ct);
 
             var payerName = await _dbContext.TblUsers
@@ -285,6 +280,9 @@ public class ExpenseService : IExpenseService
                 .Select(m => m.UserId)
                 .ToListAsync(ct);
 
+            if (!groupMemberIds.Contains(request.PaidByUserId))
+                return Result<SharedExpenseRespModel>.ValidationError("The selected payer is not a member of this group.");
+
             List<long> shareUserIds = request.ShareAmongUserIds is { Count: > 0 }
                 ? request.ShareAmongUserIds.Distinct().Intersect(groupMemberIds).ToList()
                 : groupMemberIds;
@@ -317,9 +315,15 @@ public class ExpenseService : IExpenseService
             var friendlyShares = CalculateFriendlyShares(remainingAmount, splitMembers.Count);
             decimal sharePerPerson = splitMembers.Count > 0 ? Math.Round(remainingAmount / splitMembers.Count, 2) : 0m;
 
+            // Preserve existing settlement status per participant to avoid wiping cash records on edit
+            var existingSettled = expense.TblShareRecords
+                .Where(r => !r.IsPaidFirst && r.Status == ShareRecordStatus.Settled)
+                .ToDictionary(r => r.UserId);
+
             // Update expense properties
             expense.Name                  = request.Name.Trim();
-            expense.Description           = FormatDescriptionWithMetadata(request.Description, request.Category, treatedAmount);
+            expense.Description           = FormatDescriptionWithMetadata(request.Description, treatedAmount);
+            expense.Category              = request.Category?.Trim();
             expense.Amount                = request.Amount;
             expense.PaidByUserId          = request.PaidByUserId;
             expense.ExcludePayerFromShare = hasTreat || request.ExcludePayerFromShare;
@@ -351,8 +355,8 @@ public class ExpenseService : IExpenseService
                         Amount            = 0m,
                         IsPaidFirst       = false,
                         Status            = ShareRecordStatus.Settled,
-                        SettledAt         = DateTime.UtcNow,
-                        ConfirmedByUserId = request.PaidByUserId,
+                        SettledAt         = existingSettled.TryGetValue(participantId, out var prev) ? prev.SettledAt ?? DateTime.UtcNow : DateTime.UtcNow,
+                        ConfirmedByUserId = existingSettled.TryGetValue(participantId, out var prevConf) ? prevConf.ConfirmedByUserId : request.PaidByUserId,
                         CreatedAt         = DateTime.UtcNow
                     });
                 }
@@ -365,15 +369,18 @@ public class ExpenseService : IExpenseService
                     if (memberId == request.PaidByUserId) continue;
 
                     var shareAmount = i < friendlyShares.Count ? friendlyShares[i] : sharePerPerson;
+                    bool wasSettled = existingSettled.TryGetValue(memberId, out var prevSettled);
 
                     newShareRecords.Add(new TblShareRecord
                     {
-                        SharedExpenseId = expense.Id,
-                        UserId          = memberId,
-                        Amount          = shareAmount,
-                        IsPaidFirst     = false,
-                        Status          = ShareRecordStatus.Remaining,
-                        CreatedAt       = DateTime.UtcNow
+                        SharedExpenseId   = expense.Id,
+                        UserId            = memberId,
+                        Amount            = shareAmount,
+                        IsPaidFirst       = false,
+                        Status            = wasSettled ? ShareRecordStatus.Settled : ShareRecordStatus.Remaining,
+                        SettledAt         = wasSettled ? prevSettled!.SettledAt : null,
+                        ConfirmedByUserId = wasSettled ? prevSettled!.ConfirmedByUserId : null,
+                        CreatedAt         = DateTime.UtcNow
                     });
                 }
             }
@@ -498,52 +505,52 @@ public class ExpenseService : IExpenseService
             // Base query for all expenses in this list
             var query = _dbContext.TblSharedExpenses
                 .AsNoTracking()
-                .Include(e => e.PaidByUser)
-                .Include(e => e.TblShareRecords)
-                    .ThenInclude(r => r.User)
                 .Where(e => e.ExpenseListId == filter.ListId);
 
-            var allExpenses = await query.ToListAsync(ct);
+            int allCount = await query.CountAsync(ct);
+            decimal totalSpent = await query.SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
+            int unsettledCount = await query.CountAsync(e => e.TblShareRecords.Any(r => !r.IsPaidFirst && r.Status == ShareRecordStatus.Remaining), ct);
+            int settledCount = allCount - unsettledCount;
 
-            int allCount = allExpenses.Count;
-            decimal totalSpent = allExpenses.Sum(e => e.Amount);
-            int unsettledCount = allExpenses.Count(e => e.TblShareRecords.Any(r => !r.IsPaidFirst && string.Equals(r.Status, ShareRecordStatus.Remaining, StringComparison.OrdinalIgnoreCase)));
-            int settledCount = allExpenses.Count(e => !e.TblShareRecords.Any(r => !r.IsPaidFirst && string.Equals(r.Status, ShareRecordStatus.Remaining, StringComparison.OrdinalIgnoreCase)));
-
-            // Apply Status Filter
-            var filtered = allExpenses.AsEnumerable();
+            // Apply Status Filter directly in SQL
+            var filteredQuery = query;
             if (!string.IsNullOrWhiteSpace(filter.Status) && !filter.Status.Equals("all", StringComparison.OrdinalIgnoreCase))
             {
                 if (filter.Status.Equals("settled", StringComparison.OrdinalIgnoreCase))
                 {
-                    filtered = filtered.Where(e => !e.TblShareRecords.Any(r => !r.IsPaidFirst && string.Equals(r.Status, ShareRecordStatus.Remaining, StringComparison.OrdinalIgnoreCase)));
+                    filteredQuery = filteredQuery.Where(e => !e.TblShareRecords.Any(r => !r.IsPaidFirst && r.Status == ShareRecordStatus.Remaining));
                 }
                 else if (filter.Status.Equals("unsettled", StringComparison.OrdinalIgnoreCase))
                 {
-                    filtered = filtered.Where(e => e.TblShareRecords.Any(r => !r.IsPaidFirst && string.Equals(r.Status, ShareRecordStatus.Remaining, StringComparison.OrdinalIgnoreCase)));
+                    filteredQuery = filteredQuery.Where(e => e.TblShareRecords.Any(r => !r.IsPaidFirst && r.Status == ShareRecordStatus.Remaining));
                 }
             }
 
-            // Apply Search Filter
+            // Apply Search Filter directly in SQL
             if (!string.IsNullOrWhiteSpace(filter.Search))
             {
                 var term = filter.Search.Trim();
-                filtered = filtered.Where(e =>
-                    (e.Name != null && e.Name.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (e.PaidByUser != null && e.PaidByUser.FullName != null && e.PaidByUser.FullName.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                    (e.Description != null && e.Description.Contains(term, StringComparison.OrdinalIgnoreCase)));
+                filteredQuery = filteredQuery.Where(e =>
+                    e.Name.Contains(term) ||
+                    (e.Category != null && e.Category.Contains(term)) ||
+                    (e.PaidByUser != null && e.PaidByUser.FullName.Contains(term)) ||
+                    (e.Description != null && e.Description.Contains(term)));
             }
 
-            var ordered = filtered.OrderByDescending(e => e.CreatedAt).ToList();
-            int totalFilteredCount = ordered.Count;
+            int totalFilteredCount = await filteredQuery.CountAsync(ct);
 
             int pageNumber = filter.PageNumber <= 0 ? 1 : filter.PageNumber;
             int pageSize = filter.PageSize <= 0 ? 10 : filter.PageSize;
 
-            var pagedExpenses = ordered
+            var pagedExpenses = await filteredQuery
+                .OrderByDescending(e => e.CreatedAt)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
-                .ToList();
+                .Include(e => e.PaidByUser)
+                .Include(e => e.TblShareRecords)
+                    .ThenInclude(r => r.User)
+                .ToListAsync(ct);
+
 
             var items = pagedExpenses.Select(e =>
             {
@@ -625,6 +632,8 @@ public class ExpenseService : IExpenseService
             {
                 Id               = record.Id,
                 SharedExpenseId  = record.SharedExpenseId,
+                ExpenseListId    = record.SharedExpense.ExpenseListId,
+                GroupId          = record.SharedExpense.ExpenseList.GroupId,
                 UserId           = record.UserId,
                 UserFullName     = record.User.FullName,
                 Amount           = record.Amount,
@@ -735,48 +744,59 @@ public class ExpenseService : IExpenseService
     }
 
     // ── Metadata Format & Extraction ──────────────────────────────────────────
-    private static string FormatDescriptionWithMetadata(string? rawDescription, string? category, decimal treatedAmount)
+    private static string FormatDescriptionWithMetadata(string? rawDescription, decimal treatedAmount)
     {
+        // Strip any existing metadata header prefix first to avoid duplicate tags on edits
+        var (cleanDesc, _, _) = ParseMetadata(rawDescription);
+
         var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(category))
-        {
-            parts.Add($"[Category: {category.Trim()}]");
-        }
         if (treatedAmount > 0)
         {
             parts.Add($"[Treat: {treatedAmount:0.##}]");
         }
-        if (!string.IsNullOrWhiteSpace(rawDescription))
+        if (!string.IsNullOrWhiteSpace(cleanDesc))
         {
-            parts.Add(rawDescription.Trim());
+            parts.Add(cleanDesc.Trim());
         }
         return string.Join(" ", parts);
     }
 
-    private static (string? CleanDesc, string? Category, decimal TreatedAmount) ParseMetadata(string? fullDescription)
+    private static (string? CleanDesc, string? LegacyCategory, decimal TreatedAmount) ParseMetadata(string? fullDescription)
     {
         if (string.IsNullOrWhiteSpace(fullDescription))
             return (null, null, 0m);
 
-        string desc = fullDescription;
-        string? category = null;
+        string desc = fullDescription.Trim();
+        string? legacyCat = null;
         decimal treated = 0m;
 
-        var catMatch = Regex.Match(desc, @"\[Category:\s*([^\]]+)\]");
-        if (catMatch.Success)
+        // Parse metadata tags strictly anchored to the start of the description
+        bool matched;
+        do
         {
-            category = catMatch.Groups[1].Value.Trim();
-            desc = desc.Replace(catMatch.Value, "").Trim();
-        }
+            matched = false;
+            var catMatch = Regex.Match(desc, @"^\[Category:\s*([^\]]+)\]\s*");
+            if (catMatch.Success)
+            {
+                legacyCat ??= catMatch.Groups[1].Value.Trim();
+                desc = desc.Substring(catMatch.Length);
+                matched = true;
+                continue;
+            }
 
-        var treatMatch = Regex.Match(desc, @"\[Treat:\s*([0-9\.]+)\]");
-        if (treatMatch.Success && decimal.TryParse(treatMatch.Groups[1].Value, out var t))
-        {
-            treated = t;
-            desc = desc.Replace(treatMatch.Value, "").Trim();
-        }
+            var treatMatch = Regex.Match(desc, @"^\[Treat:\s*([0-9\.]+)\]\s*");
+            if (treatMatch.Success)
+            {
+                if (treated == 0m && decimal.TryParse(treatMatch.Groups[1].Value, out var t))
+                {
+                    treated = t;
+                }
+                desc = desc.Substring(treatMatch.Length);
+                matched = true;
+            }
+        } while (matched);
 
-        return (string.IsNullOrWhiteSpace(desc) ? null : desc, category, treated);
+        return (string.IsNullOrWhiteSpace(desc) ? null : desc, legacyCat, treated);
     }
 
     // ── Mapper ────────────────────────────────────────────────────────────────
@@ -786,7 +806,7 @@ public class ExpenseService : IExpenseService
         List<TblShareRecord> records,
         Dictionary<long, string> userNames)
     {
-        var (cleanDesc, category, treatedAmount) = ParseMetadata(e.Description);
+        var (cleanDesc, legacyCat, treatedAmount) = ParseMetadata(e.Description);
 
         return new SharedExpenseRespModel
         {
@@ -794,7 +814,7 @@ public class ExpenseService : IExpenseService
             ExpenseListId        = e.ExpenseListId,
             Name                 = e.Name,
             Description          = cleanDesc,
-            Category             = category,
+            Category             = !string.IsNullOrWhiteSpace(e.Category) ? e.Category : legacyCat,
             TreatedAmount        = treatedAmount,
             Amount               = e.Amount,
             SharePerPerson       = e.SharePerPerson,
@@ -808,6 +828,7 @@ public class ExpenseService : IExpenseService
             {
                 Id              = r.Id,
                 SharedExpenseId = r.SharedExpenseId,
+                ExpenseListId   = e.ExpenseListId,
                 UserId          = r.UserId,
                 UserFullName    = userNames.TryGetValue(r.UserId, out var n) ? n : "Unknown",
                 Amount          = r.Amount,

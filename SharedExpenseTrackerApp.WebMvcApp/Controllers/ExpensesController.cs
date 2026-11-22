@@ -196,13 +196,14 @@ public class ExpensesController : Controller
         if (!result.IsSuccess)
             return BadRequest(new { message = result.Message });
 
-        await BroadcastShareSettled(req.ListId, req.GroupId, result.Data!);
+        var record = result.Data!;
+        await BroadcastShareSettled(record.ExpenseListId, record.GroupId, record);
 
         return Ok(new
         {
             message       = result.Message,
             shareRecordId = req.ShareRecordId,
-            status        = result.Data!.Status
+            status        = record.Status
         });
     }
 

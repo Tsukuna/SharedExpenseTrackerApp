@@ -21,7 +21,7 @@ Users can create or join groups, maintain multiple expense lists, add expenses, 
 
 | Feature | Description |
 |---------|-------------|
-| **Authentication** | Register and login (phone number + password). Protected routes via JWT. |
+| **Authentication** | Register and login (phone number + password). Protected routes via session & persistent cookie. |
 | **Groups** | Create a group, list your groups, view group details & members, join via share code. |
 | **Expense Lists** | Primary list created by group creator + unlimited custom lists. Update name, delete custom lists (primary list cannot be deleted). |
 | **Expenses** | Add expenses to a list, mark paid / unpaid, view all expenses in a list. |
