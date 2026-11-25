@@ -55,7 +55,7 @@ public class AuthService : IAuthService
             if (string.IsNullOrWhiteSpace(request.Password))
                 return Result<string>.ValidationError("Password is required.");
             if (request.Password.Length < 8)
-                return Result<string>.ValidationError("Password must be at least 6 characters.");
+                return Result<string>.ValidationError("Password must be at least 8 characters.");
             if (string.IsNullOrWhiteSpace(request.ConfirmPassword))
                 return Result<string>.ValidationError("Confirm password is required.");
             if (request.Password != request.ConfirmPassword)
@@ -118,7 +118,6 @@ public class AuthService : IAuthService
         }
     }
 
-    // shortcut: no OTP verification on password reset yet, upgrade to Gmail OTP before public release
     public async Task<Result<string>> ForgotPasswordAsync(ForgotPasswordReqModel request, CancellationToken ct = default)
     {
         try
@@ -128,7 +127,7 @@ public class AuthService : IAuthService
             if (string.IsNullOrWhiteSpace(request.NewPassword))
                 return Result<string>.ValidationError("New password is required.");
             if (request.NewPassword.Length < 8)
-                return Result<string>.ValidationError("Password must be at least 6 characters.");
+                return Result<string>.ValidationError("Password must be at least 8 characters.");
             if (string.IsNullOrWhiteSpace(request.ConfirmPassword))
                 return Result<string>.ValidationError("Confirm password is required.");
             if (request.NewPassword != request.ConfirmPassword)

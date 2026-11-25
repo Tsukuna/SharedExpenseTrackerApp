@@ -11,7 +11,7 @@ public class RequireLoginAttribute : ActionFilterAttribute
         var session = context.HttpContext.Session;
         if (!session.IsAuthenticated())
         {
-            // For Axios / XHR requests return 401 JSON so the client can handle it
+            // For AJAX / XHR requests return 401 JSON so the client can handle it
             var isXhr = context.HttpContext.Request.Headers["X-Requested-With"] == "XMLHttpRequest";
             if (isXhr)
             {

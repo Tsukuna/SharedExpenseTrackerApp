@@ -15,7 +15,6 @@ public class ExpenseService : IExpenseService
         _dbContext = dbContext;
     }
 
-    // ── Add Shared Expense ────────────────────────────────────────────────────
     public async Task<Result<SharedExpenseRespModel>> AddSharedExpenseAsync(
         long listId, long userId, CreateSharedExpenseReqModel request, CancellationToken ct = default)
     {
@@ -95,6 +94,10 @@ public class ExpenseService : IExpenseService
             {
                 splitMembers = shareUserIds.Where(id => id != request.PaidByUserId).ToList();
             }
+            else if (request.ShareAmongUserIds is { Count: > 0 })
+            {
+                splitMembers = shareUserIds.ToList();
+            }
             else
             {
                 splitMembers = shareUserIds.ToList();
@@ -107,7 +110,7 @@ public class ExpenseService : IExpenseService
             if (splitMembers.Count == 0 && remainingAmount > 0)
                 return Result<SharedExpenseRespModel>.ValidationError("At least one participant must be selected to share the expense.");
 
-            // Smart friendly rounding distribution
+            // Rounding distribution
             var friendlyShares = CalculateFriendlyShares(remainingAmount, splitMembers.Count);
             decimal sharePerPerson = splitMembers.Count > 0 ? Math.Round(remainingAmount / splitMembers.Count, 2) : 0m;
 
@@ -128,7 +131,6 @@ public class ExpenseService : IExpenseService
                 CreatedAt             = DateTime.UtcNow
             };
 
-            // Generate Share Records
             var shareRecords = new List<TblShareRecord>();
 
             if (hasTreat && remainingAmount <= 0)
@@ -214,7 +216,6 @@ public class ExpenseService : IExpenseService
         }
     }
 
-    // ── Get Single Expense Detail ─────────────────────────────────────────────
     public async Task<Result<SharedExpenseRespModel>> GetExpenseDetailAsync(
         long expenseId, long userId, CancellationToken ct = default)
     {
@@ -247,7 +248,6 @@ public class ExpenseService : IExpenseService
         }
     }
 
-    // ── Update Shared Expense ─────────────────────────────────────────────────
     public async Task<Result<SharedExpenseRespModel>> UpdateSharedExpenseAsync(
         long expenseId, long userId, UpdateSharedExpenseReqModel request, CancellationToken ct = default)
     {
@@ -304,7 +304,7 @@ public class ExpenseService : IExpenseService
                 ? shareUserIds.Where(id => id != request.PaidByUserId).ToList()
                 : shareUserIds.ToList();
 
-            if (!hasTreat && !request.ExcludePayerFromShare && !splitMembers.Contains(request.PaidByUserId))
+            if (!hasTreat && !request.ExcludePayerFromShare && request.ShareAmongUserIds is not { Count: > 0 } && !splitMembers.Contains(request.PaidByUserId))
             {
                 splitMembers.Add(request.PaidByUserId);
             }
@@ -407,7 +407,6 @@ public class ExpenseService : IExpenseService
         }
     }
 
-    // ── Delete Shared Expense ─────────────────────────────────────────────────
     public async Task<Result<bool>> DeleteSharedExpenseAsync(
         long expenseId, long userId, CancellationToken ct = default)
     {
@@ -438,7 +437,6 @@ public class ExpenseService : IExpenseService
         }
     }
 
-    // ── Get Expenses By List ──────────────────────────────────────────────────
     public async Task<Result<List<SharedExpenseRespModel>>> GetExpensesByListAsync(
         long listId, long userId, CancellationToken ct = default)
     {
@@ -482,7 +480,6 @@ public class ExpenseService : IExpenseService
         }
     }
 
-    // ── Get Filtered and Paged Expenses By List ──────────────────────────────
     public async Task<Result<PagedExpenseListRespModel>> GetPagedExpensesAsync(
         ExpenseListFilterReqModel filter, long currentUserId, CancellationToken ct = default)
     {
@@ -591,7 +588,6 @@ public class ExpenseService : IExpenseService
         }
     }
 
-    // ── Settle Share Record ───────────────────────────────────────────────────
     public async Task<Result<ShareRecordRespModel>> SettleShareAsync(
         long shareRecordId, long confirmerUserId, CancellationToken ct = default)
     {
@@ -649,7 +645,6 @@ public class ExpenseService : IExpenseService
         }
     }
 
-    // ── Summary ───────────────────────────────────────────────────────────────
     public async Task<Result<ExpenseSummaryRespModel>> GetSummaryAsync(
         long listId, long userId, CancellationToken ct = default)
     {
@@ -708,7 +703,6 @@ public class ExpenseService : IExpenseService
         }
     }
 
-    // ── Smart Money Friendly Rounding ─────────────────────────────────────────
     private static List<decimal> CalculateFriendlyShares(decimal amount, int count)
     {
         if (count <= 0 || amount <= 0) return new List<decimal>();
@@ -743,7 +737,6 @@ public class ExpenseService : IExpenseService
         return shares;
     }
 
-    // ── Metadata Format & Extraction ──────────────────────────────────────────
     private static string FormatDescriptionWithMetadata(string? rawDescription, decimal treatedAmount)
     {
         // Strip any existing metadata header prefix first to avoid duplicate tags on edits
@@ -799,7 +792,6 @@ public class ExpenseService : IExpenseService
         return (string.IsNullOrWhiteSpace(desc) ? null : desc, legacyCat, treated);
     }
 
-    // ── Mapper ────────────────────────────────────────────────────────────────
     private static SharedExpenseRespModel MapToRespModel(
         TblSharedExpense e,
         string payerName,

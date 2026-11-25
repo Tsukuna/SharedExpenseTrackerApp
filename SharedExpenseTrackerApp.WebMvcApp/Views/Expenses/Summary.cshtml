@@ -240,16 +240,18 @@
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script src="~/js/charts.js" asp-append-version="true"></script>
 <script>
-    initExpenseChart('expense-chart', @settled.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), @remaining.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+    $(function () {
+        initExpenseChart('expense-chart', @settled.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), @remaining.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
 
-    // SignalR registration
-    window._signalRConfig = { groupId: @groupId, listId: @listId, currentUserId: @currentUserId };
-    if (typeof window.joinSignalRListGroup === 'function') {
-        window.joinSignalRListGroup(@groupId, @listId);
-    }
+        // SignalR registration
+        window._signalRConfig = { groupId: @groupId, listId: @listId, currentUserId: @currentUserId };
+        if (typeof window.joinSignalRListGroup === 'function') {
+            window.joinSignalRListGroup(@groupId, @listId);
+        }
 
-    window.addEventListener('expense:settled', function () {
-        location.reload();
+        $(window).on('expense:settled', function () {
+            location.reload();
+        });
     });
 </script>
 }

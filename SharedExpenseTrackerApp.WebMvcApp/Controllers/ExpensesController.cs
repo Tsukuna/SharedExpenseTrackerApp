@@ -34,7 +34,7 @@ public class ExpensesController : Controller
 
     private long CurrentUserId => HttpContext.Session.GetUserId()!.Value;
 
-    // ─── GET /Expenses/Create?listId={listId} (Full-Page Form) ────────────────
+    // GET /Expenses/Create?listId={listId} (Full-Page Form)
     public async Task<IActionResult> Create(long id = 0, long listId = 0)
     {
         var targetListId = id != 0 ? id : listId;
@@ -54,7 +54,7 @@ public class ExpensesController : Controller
         return View();
     }
 
-    // ─── POST /Expenses/Create (Axios JSON) ───────────────────────────────────
+    // POST /Expenses/Create (AJAX JSON)
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateExpenseRequest req)
     {
@@ -91,7 +91,7 @@ public class ExpensesController : Controller
         });
     }
 
-    // ─── GET /Expenses/Details/{id} (Dedicated Full Page) ─────────────────────
+    // GET /Expenses/Details/{id} (Dedicated Full Page)
     public async Task<IActionResult> Details(long id)
     {
         var result = await _expenseService.GetExpenseDetailAsync(id, CurrentUserId);
@@ -112,7 +112,7 @@ public class ExpensesController : Controller
         return View();
     }
 
-    // ─── GET /Expenses/Edit/{id} (Full-Page Edit Form) ────────────────────────
+    // GET /Expenses/Edit/{id} (Full-Page Edit Form)
     public async Task<IActionResult> Edit(long id)
     {
         var result = await _expenseService.GetExpenseDetailAsync(id, CurrentUserId);
@@ -138,7 +138,7 @@ public class ExpensesController : Controller
         return View();
     }
 
-    // ─── POST /Expenses/Edit/{id} (Axios JSON) ────────────────────────────────
+    // POST /Expenses/Edit/{id} (AJAX JSON) 
     [HttpPost]
     public async Task<IActionResult> Edit(long id, [FromBody] UpdateExpenseRequest req)
     {
@@ -175,7 +175,7 @@ public class ExpensesController : Controller
         });
     }
 
-    // ─── POST /Expenses/Delete/{id} (Axios JSON) ──────────────────────────────
+    // POST /Expenses/Delete/{id} (AJAX JSON) 
     [HttpPost]
     public async Task<IActionResult> Delete(long id, [FromBody] DeleteExpenseRequest req)
     {
@@ -188,7 +188,7 @@ public class ExpensesController : Controller
         return Ok(new { message = "Expense deleted." });
     }
 
-    // ─── POST /Expenses/Settle (Axios JSON) ──────────────────────────────────
+    // POST /Expenses/Settle (AJAX JSON)
     [HttpPost]
     public async Task<IActionResult> Settle([FromBody] SettleShareRequest req)
     {
@@ -207,7 +207,7 @@ public class ExpensesController : Controller
         });
     }
 
-    // ─── GET /Expenses/GetPagedList ──────────────────────────────────────────
+    // GET /Expenses/GetPagedList
     [HttpGet]
     public async Task<IActionResult> GetPagedList([FromQuery] ExpenseListFilterReqModel filter)
     {
@@ -356,7 +356,7 @@ public class ExpensesController : Controller
         return dt.ToString("MMM d");
     }
 
-    // ─── GET /Expenses/Summary/{listId} ──────────────────────────────────────
+    // GET /Expenses/Summary/{listId}
     public async Task<IActionResult> Summary(long id = 0, long listId = 0)
     {
         var targetListId = id != 0 ? id : listId;
@@ -393,7 +393,7 @@ public class ExpensesController : Controller
         return View();
     }
 
-    // ─── Private: Broadcast settlement and counts via SignalR ──────────────────
+    // Broadcast settlement and counts via SignalR
     private async Task BroadcastShareSettled(long listId, long groupId, ShareRecordRespModel settledRecord)
     {
         var summaryResult = await _expenseService.GetSummaryAsync(listId, CurrentUserId);
@@ -429,7 +429,7 @@ public class ExpensesController : Controller
             .SendAsync("RemainingCountChanged", groupId, listId, remainingCount, remainingAmount);
     }
 
-    // ─── Private: Broadcast remaining count via SignalR ───────────────────────
+    // Broadcast remaining count via SignalR
     private async Task BroadcastRemainingCount(long listId, long groupId)
     {
         var summaryResult = await _expenseService.GetSummaryAsync(listId, CurrentUserId);
@@ -442,7 +442,7 @@ public class ExpensesController : Controller
                 summaryResult.Data.TotalRemainingAmount);
     }
 
-    // ─── Private: Load group members for view selectors ──────────────────────
+    // Load group members for view selectors
     private async Task<List<GroupMemberRespModel>> GetGroupMembersForView(long groupId)
     {
         var result = await _groupService.GetGroupMembersAsync(groupId, CurrentUserId);
@@ -450,7 +450,6 @@ public class ExpensesController : Controller
     }
 }
 
-// ─── Request DTOs ─────────────────────────────────────────────────────────────
 public record CreateExpenseRequest(
     long ListId,
     long GroupId,

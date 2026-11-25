@@ -15,7 +15,6 @@ public class ExpenseListService : IExpenseListService
         _dbContext = dbContext;
     }
 
-    // ── Create Expense List ───────────────────────────────────────────────────
     public async Task<Result<ExpenseListRespModel>> CreateExpenseListAsync(
         long groupId, long userId, CreateExpenseListReqModel request, CancellationToken ct = default)
     {
@@ -58,7 +57,6 @@ public class ExpenseListService : IExpenseListService
         }
     }
 
-    // ── Get All Lists for a Group ─────────────────────────────────────────────
     public async Task<Result<List<ExpenseListRespModel>>> GetGroupListsAsync(
         long groupId, long userId, CancellationToken ct = default)
     {
@@ -95,7 +93,6 @@ public class ExpenseListService : IExpenseListService
         }
     }
 
-    // ── Get Single List with Expenses ─────────────────────────────────────────
     public async Task<Result<ExpenseListDetailRespModel>> GetExpenseListByIdAsync(
         long listId, long userId, CancellationToken ct = default)
     {
@@ -169,7 +166,6 @@ public class ExpenseListService : IExpenseListService
         }
     }
 
-    // ── Update List Name ──────────────────────────────────────────────────────
     public async Task<Result<ExpenseListRespModel>> UpdateExpenseListAsync(
         long listId, long userId, UpdateExpenseListReqModel request, CancellationToken ct = default)
     {
@@ -205,7 +201,6 @@ public class ExpenseListService : IExpenseListService
         }
     }
 
-    // ── Delete List (non-default only) ────────────────────────────────────────
     public async Task<Result<string>> DeleteExpenseListAsync(
         long listId, long userId, CancellationToken ct = default)
     {

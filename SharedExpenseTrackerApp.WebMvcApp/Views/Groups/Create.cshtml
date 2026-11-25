@@ -57,12 +57,10 @@
 
 @section scripts {
 <script>
-    document.getElementById('create-group-form')?.addEventListener('submit', function () {
-        const btn = document.getElementById('create-btn');
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Creating group…';
-        }
+    $(function () {
+        $('#create-group-form').on('submit', function () {
+            $('#create-btn').prop('disabled', true).text('Creating group…');
+        });
     });
 </script>
 }

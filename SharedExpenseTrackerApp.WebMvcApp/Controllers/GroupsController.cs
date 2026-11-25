@@ -20,7 +20,6 @@ public class GroupsController : Controller
 
     private long CurrentUserId => HttpContext.Session.GetUserId()!.Value;
 
-    // ─── GET /Groups ─────────────────────────────────────────────────────────
     public async Task<IActionResult> Index()
     {
         var result = await _groupService.GetUserGroupsAsync(CurrentUserId);
@@ -33,7 +32,6 @@ public class GroupsController : Controller
         return View();
     }
 
-    // ─── GET /Groups/Create ──────────────────────────────────────────────────
     public IActionResult Create()
     {
         ViewData["Title"] = "Create Group";
@@ -41,7 +39,6 @@ public class GroupsController : Controller
         return View();
     }
 
-    // ─── POST /Groups/Create ─────────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(string name)
@@ -58,7 +55,6 @@ public class GroupsController : Controller
         return RedirectToAction("Create", "Lists", new { groupId = result.Data!.Id, isFirst = true });
     }
 
-    // ─── GET /Groups/Join ────────────────────────────────────────────────────
     public IActionResult Join()
     {
         ViewData["Title"] = "Join Group";
@@ -66,7 +62,6 @@ public class GroupsController : Controller
         return View();
     }
 
-    // ─── POST /Groups/Join ───────────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Join(string shareCode)
@@ -83,7 +78,6 @@ public class GroupsController : Controller
         return RedirectToAction("Index");
     }
 
-    // ─── GET /Groups/Details/{groupId} ───────────────────────────────────────
     public async Task<IActionResult> Details(long id)
     {
         var result = await _groupService.GetGroupDetailAsync(id, CurrentUserId);
@@ -107,7 +101,6 @@ public class GroupsController : Controller
         return View();
     }
 
-    // ─── GET /Groups/Members?groupId={groupId} (Axios JSON) ──────────────────
     [HttpGet]
     public async Task<IActionResult> Members([FromQuery] long groupId)
     {

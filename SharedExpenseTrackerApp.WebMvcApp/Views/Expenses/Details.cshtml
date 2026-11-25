@@ -334,89 +334,48 @@
     let isAccordionOpen = false;
     function toggleSplitAccordion() {
         isAccordionOpen = !isAccordionOpen;
-        const content   = document.getElementById('split-accordion-content');
-        const chevron   = document.getElementById('split-accordion-chevron');
-        const toggleBtn = document.getElementById('split-accordion-toggle');
-        const hint      = document.getElementById('accordion-hint');
-
-        if (isAccordionOpen) {
-            content.classList.remove('hidden');
-            chevron.classList.add('rotate-180');
-            toggleBtn.setAttribute('aria-expanded', 'true');
-            if (hint) hint.textContent = 'Click to collapse';
-        } else {
-            content.classList.add('hidden');
-            chevron.classList.remove('rotate-180');
-            toggleBtn.setAttribute('aria-expanded', 'false');
-            if (hint) hint.textContent = 'Click to expand';
-        }
+        $('#split-accordion-content').toggleClass('hidden', !isAccordionOpen);
+        $('#split-accordion-chevron').toggleClass('rotate-180', isAccordionOpen);
+        $('#split-accordion-toggle').attr('aria-expanded', isAccordionOpen ? 'true' : 'false');
+        $('#accordion-hint').text(isAccordionOpen ? 'Click to collapse' : 'Click to expand');
     }
 
     // ── Real-Time Reactive Browser Search ────────────────────────────────────
     function filterMembersInBrowser(query) {
         const q = (query || '').toLowerCase().trim();
-        const rows = document.querySelectorAll('.member-split-row');
-        const clearBtn = document.getElementById('clear-member-search');
-        const counter = document.getElementById('member-search-counter');
-        const emptyState = document.getElementById('member-search-empty');
-
-        if (clearBtn) {
-            if (q.length > 0) {
-                clearBtn.classList.remove('hidden');
-            } else {
-                clearBtn.classList.add('hidden');
-            }
-        }
+        const $rows = $('.member-split-row');
+        $('#clear-member-search').toggleClass('hidden', q.length === 0);
 
         let visibleCount = 0;
-        rows.forEach(row => {
-            const memberName = row.dataset.memberName || '';
-            if (!q || memberName.includes(q)) {
-                row.classList.remove('hidden');
-                visibleCount++;
-            } else {
-                row.classList.add('hidden');
-            }
+        $rows.each(function () {
+            const memberName = $(this).attr('data-member-name') || '';
+            const match = !q || memberName.includes(q);
+            $(this).toggleClass('hidden', !match);
+            if (match) visibleCount++;
         });
 
-        if (counter) {
-            if (q) {
-                counter.textContent = `${visibleCount} of ${rows.length}`;
-            } else {
-                counter.textContent = `${rows.length} members`;
-            }
-        }
-
-        if (emptyState) {
-            if (visibleCount === 0 && rows.length > 0) {
-                emptyState.classList.remove('hidden');
-            } else {
-                emptyState.classList.add('hidden');
-            }
-        }
+        $('#member-search-counter').text(q ? `${visibleCount} of ${$rows.length}` : `${$rows.length} members`);
+        $('#member-search-empty').toggleClass('hidden', !(visibleCount === 0 && $rows.length > 0));
     }
 
     function clearMemberSearch() {
-        const input = document.getElementById('member-search-input');
-        if (input) {
-            input.value = '';
-            input.focus();
-        }
+        $('#member-search-input').val('').trigger('focus');
         filterMembersInBrowser('');
     }
 
     // ── Settle Individual Share ──────────────────────────────────────────────
     async function settleIndividualShare(btn) {
-        const recordId = parseInt(btn.dataset.recordId);
-        btn.disabled = true;
-        const originalContent = btn.innerHTML;
-        btn.innerHTML = `
+        const $btn = $(btn);
+        const recordId = parseInt($btn.attr('data-record-id'));
+        $btn.prop('disabled', true);
+        const originalContent = $btn.html();
+        $btn.html(`
             <svg class="animate-spin h-3 w-3 shrink-0 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
             </svg>
             <span>Settling…</span>
-        `;
+        `);
 
         try {
             await api.settleShare(recordId, LIST_ID, GROUP_ID);
@@ -424,8 +383,7 @@
             setTimeout(() => window.location.reload(), 500);
         } catch(e) {
             showToast(e.response?.data?.message ?? 'Failed to settle share.', 'error');
-            btn.disabled = false;
-            btn.innerHTML = originalContent;
+            $btn.prop('disabled', false).html(originalContent);
         }
     }
 

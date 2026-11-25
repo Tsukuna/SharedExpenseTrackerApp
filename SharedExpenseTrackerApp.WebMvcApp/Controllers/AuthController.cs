@@ -17,7 +17,6 @@ public class AuthController : Controller
         _authService = authService;
     }
 
-    // ─── GET /Auth/Login ─────────────────────────────────────────────────────
     public IActionResult Login()
     {
         if (HttpContext.Session.IsAuthenticated() || User.Identity?.IsAuthenticated == true)
@@ -26,7 +25,6 @@ public class AuthController : Controller
         return View();
     }
 
-    // ─── POST /Auth/Login ────────────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginReqModel request)
@@ -51,7 +49,6 @@ public class AuthController : Controller
         return RedirectToAction("Index", "Groups");
     }
 
-    // ─── GET /Auth/Register ──────────────────────────────────────────────────
     public IActionResult Register()
     {
         if (HttpContext.Session.IsAuthenticated() || User.Identity?.IsAuthenticated == true)
@@ -60,7 +57,6 @@ public class AuthController : Controller
         return View();
     }
 
-    // ─── POST /Auth/Register ─────────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterReqModel request)
@@ -79,7 +75,6 @@ public class AuthController : Controller
         return RedirectToAction("Login");
     }
 
-    // ─── GET /Auth/ForgotPassword ─────────────────────────────────────────────
     public IActionResult ForgotPassword()
     {
         if (HttpContext.Session.IsAuthenticated() || User.Identity?.IsAuthenticated == true)
@@ -88,7 +83,6 @@ public class AuthController : Controller
         return View();
     }
 
-    // ─── POST /Auth/ForgotPassword ────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordReqModel request)
@@ -106,7 +100,6 @@ public class AuthController : Controller
         return RedirectToAction("Login");
     }
 
-    // ─── POST /Auth/Logout ───────────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()

@@ -1,27 +1,35 @@
 
-// ── Axios instance ────────────────────────────────────────────────────────────
-const _http = axios.create({
-    headers: {
-        'Content-Type': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest'
-    },
-    withCredentials: true
-});
+// ── HTTP helper using jQuery AJAX ────────────────────────────────────────────
+function _ajax(method, url, data) {
+    const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+    const token = $('input[name="__RequestVerificationToken"]').val();
+    if (token) headers['RequestVerificationToken'] = token;
 
-// Attach CSRF token from the hidden anti-forgery field (if present on the page)
-_http.interceptors.request.use(config => {
-    const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
-    if (token) config.headers['RequestVerificationToken'] = token;
-    return config;
-});
+    return new Promise((resolve, reject) => {
+        $.ajax({
+            url: url,
+            method: method,
+            headers: headers,
+            contentType: data ? 'application/json; charset=utf-8' : undefined,
+            data: data ? JSON.stringify(data) : undefined,
+            dataType: 'json'
+        }).done(responseData => {
+            resolve({ data: responseData });
+        }).fail(jqXHR => {
+            const err = new Error(jqXHR.statusText || 'Request failed');
+            err.response = {
+                status: jqXHR.status,
+                data: jqXHR.responseJSON || { message: jqXHR.statusText }
+            };
+            reject(err);
+        });
+    });
+}
 
-// ── Toast on any 4xx/5xx ─────────────────────────────────────────────────────
-_http.interceptors.response.use(
-    res => res,
-    err => {
-        return Promise.reject(err);
-    }
-);
+const _http = {
+    get: (url) => _ajax('GET', url),
+    post: (url, data) => _ajax('POST', url, data)
+};
 
 // ── Public API object ─────────────────────────────────────────────────────────
 const api = {

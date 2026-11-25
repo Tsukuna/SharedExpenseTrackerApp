@@ -148,25 +148,13 @@
 </nav>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const toggleBtn = document.getElementById('mobile-menu-toggle');
-        const menu = document.getElementById('mobile-menu');
-        const iconOpen = document.getElementById('menu-icon-open');
-        const iconClose = document.getElementById('menu-icon-close');
-
-        if (toggleBtn && menu) {
-            toggleBtn.addEventListener('click', function () {
-                const isHidden = menu.classList.contains('hidden');
-                if (isHidden) {
-                    menu.classList.remove('hidden');
-                    iconOpen?.classList.add('hidden');
-                    iconClose?.classList.remove('hidden');
-                } else {
-                    menu.classList.add('hidden');
-                    iconOpen?.classList.remove('hidden');
-                    iconClose?.classList.add('hidden');
-                }
-            });
-        }
+    $(function () {
+        $('#mobile-menu-toggle').on('click', function () {
+            const $menu = $('#mobile-menu');
+            const isHidden = $menu.hasClass('hidden');
+            $menu.toggleClass('hidden', !isHidden);
+            $('#menu-icon-open').toggleClass('hidden', isHidden);
+            $('#menu-icon-close').toggleClass('hidden', !isHidden);
+        });
     });
 </script>

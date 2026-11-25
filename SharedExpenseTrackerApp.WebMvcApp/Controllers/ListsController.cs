@@ -20,7 +20,7 @@ public class ListsController : Controller
 
     private long CurrentUserId => HttpContext.Session.GetUserId()!.Value;
 
-    // ─── GET /Lists/Create/{groupId} ─────────────────────────────────────────
+    // GET /Lists/Create/{groupId}
     public async Task<IActionResult> Create(long id = 0, long groupId = 0, bool isFirst = false)
     {
         var targetGroupId = id != 0 ? id : groupId;
@@ -31,7 +31,7 @@ public class ListsController : Controller
         return View();
     }
 
-    // ─── POST /Lists/Create (Axios JSON) ────────────────────────────────────
+    // POST /Lists/Create (AJAX JSON)
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateListRequest req)
     {
@@ -53,7 +53,7 @@ public class ListsController : Controller
         });
     }
 
-    // ─── GET /Lists/Details/{listId} ─────────────────────────────────────────
+    // GET /Lists/Details/{listId}
     public async Task<IActionResult> Details(long id)
     {
         var result = await _listService.GetExpenseListByIdAsync(id, CurrentUserId);
@@ -86,7 +86,7 @@ public class ListsController : Controller
     }
 
 
-    // ─── GET /Lists/Edit/{listId} ────────────────────────────────────────────
+    // GET /Lists/Edit/{listId}
     public async Task<IActionResult> Edit(long id)
     {
         var result = await _listService.GetExpenseListByIdAsync(id, CurrentUserId);
@@ -110,7 +110,7 @@ public class ListsController : Controller
         return View();
     }
 
-    // ─── POST /Lists/Edit (Axios JSON) ───────────────────────────────────────
+    // POST /Lists/Edit (AJAX JSON)
     [HttpPost]
     public async Task<IActionResult> Edit([FromBody] EditListRequest req)
     {
@@ -126,7 +126,7 @@ public class ListsController : Controller
         return Ok(new { message = "List updated.", listId = req.ListId });
     }
 
-    // ─── POST /Lists/Delete (Axios JSON) ─────────────────────────────────────
+    // POST /Lists/Delete (AJAX JSON)
     [HttpPost]
     public async Task<IActionResult> Delete([FromBody] DeleteListRequest req)
     {
@@ -138,7 +138,7 @@ public class ListsController : Controller
         return Ok(new { message = "List deleted.", groupId = req.GroupId });
     }
 
-    // ─── GET /Lists/GroupLists?groupId={groupId} (Axios JSON) ──────────────────
+    // GET /Lists/GroupLists?groupId={groupId} (AJAX JSON)
     [HttpGet]
     public async Task<IActionResult> GroupLists([FromQuery] long groupId)
     {
@@ -154,7 +154,6 @@ public class ListsController : Controller
     }
 }
 
-// ─── Request DTOs ─────────────────────────────────────────────────────────────
 public record CreateListRequest(long GroupId, string Name);
 public record EditListRequest(long ListId, string Name);
 public record DeleteListRequest(long ListId, long GroupId);

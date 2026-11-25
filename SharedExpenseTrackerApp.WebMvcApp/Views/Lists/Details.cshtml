@@ -273,66 +273,60 @@
     }
 
     function renderSkeleton() {
-        const tbody = document.getElementById('expense-table-body');
-        if (tbody) {
-            tbody.innerHTML = Array(4).fill(0).map(() => `
-                <tr class="animate-pulse">
-                    <td class="py-3.5 pl-5 sm:pl-6 pr-4">
-                        <div class="flex items-center gap-3">
-                            <div class="h-10 w-10 rounded-2xl bg-slate-200"></div>
-                            <div class="space-y-2 flex-1">
-                                <div class="h-4 w-32 bg-slate-200 rounded"></div>
-                                <div class="h-3 w-24 bg-slate-100 rounded"></div>
-                            </div>
-                        </div>
-                    </td>
-                    <td class="py-3.5 px-4 hidden md:table-cell">
-                        <div class="flex items-center gap-2">
-                            <div class="h-6 w-6 rounded-full bg-slate-200"></div>
-                            <div class="h-3 w-16 bg-slate-200 rounded"></div>
-                        </div>
-                    </td>
-                    <td class="py-3.5 px-4">
-                        <div class="h-3 w-14 bg-slate-200 rounded"></div>
-                    </td>
-                    <td class="py-3.5 px-4">
-                        <div class="h-5 w-16 bg-slate-200 rounded-full"></div>
-                    </td>
-                    <td class="py-3.5 px-4 text-right">
-                        <div class="h-5 w-20 bg-slate-200 rounded ml-auto"></div>
-                    </td>
-                    <td class="py-3.5 pl-4 pr-5 sm:pr-6 text-right">
-                        <div class="h-7 w-20 bg-slate-200 rounded-xl ml-auto"></div>
-                    </td>
-                </tr>
-            `).join('');
-        }
-
-        const mobileList = document.getElementById('expense-mobile-list');
-        if (mobileList) {
-            mobileList.innerHTML = Array(4).fill(0).map(() => `
-                <div class="p-4 animate-pulse space-y-3">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-start gap-3 flex-1 min-w-0">
-                            <div class="h-10 w-10 rounded-2xl bg-slate-200 shrink-0"></div>
-                            <div class="space-y-2 flex-1 min-w-0">
-                                <div class="h-4 w-28 bg-slate-200 rounded"></div>
-                                <div class="h-3 w-36 bg-slate-100 rounded"></div>
-                                <div class="h-3 w-24 bg-slate-100 rounded"></div>
-                            </div>
-                        </div>
-                        <div class="space-y-1.5 flex flex-col items-end shrink-0">
-                            <div class="h-4 w-16 bg-slate-200 rounded"></div>
-                            <div class="h-4 w-12 bg-slate-100 rounded-full"></div>
+        const skeletonRow = `
+            <tr class="animate-pulse">
+                <td class="py-3.5 pl-5 sm:pl-6 pr-4">
+                    <div class="flex items-center gap-3">
+                        <div class="h-10 w-10 rounded-2xl bg-slate-200"></div>
+                        <div class="space-y-2 flex-1">
+                            <div class="h-4 w-32 bg-slate-200 rounded"></div>
+                            <div class="h-3 w-24 bg-slate-100 rounded"></div>
                         </div>
                     </div>
-                    <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
-                        <div class="h-7 w-16 bg-slate-200 rounded-xl"></div>
-                        <div class="h-7 w-16 bg-slate-200 rounded-xl"></div>
+                </td>
+                <td class="py-3.5 px-4 hidden md:table-cell">
+                    <div class="flex items-center gap-2">
+                        <div class="h-6 w-6 rounded-full bg-slate-200"></div>
+                        <div class="h-3 w-16 bg-slate-200 rounded"></div>
+                    </div>
+                </td>
+                <td class="py-3.5 px-4">
+                    <div class="h-3 w-14 bg-slate-200 rounded"></div>
+                </td>
+                <td class="py-3.5 px-4">
+                    <div class="h-5 w-16 bg-slate-200 rounded-full"></div>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                    <div class="h-5 w-20 bg-slate-200 rounded ml-auto"></div>
+                </td>
+                <td class="py-3.5 pl-4 pr-5 sm:pr-6 text-right">
+                    <div class="h-7 w-20 bg-slate-200 rounded-xl ml-auto"></div>
+                </td>
+            </tr>`;
+        $('#expense-table-body').html(Array(4).fill(skeletonRow).join(''));
+
+        const skeletonCard = `
+            <div class="p-4 animate-pulse space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 flex-1 min-w-0">
+                        <div class="h-10 w-10 rounded-2xl bg-slate-200 shrink-0"></div>
+                        <div class="space-y-2 flex-1 min-w-0">
+                            <div class="h-4 w-28 bg-slate-200 rounded"></div>
+                            <div class="h-3 w-36 bg-slate-100 rounded"></div>
+                            <div class="h-3 w-24 bg-slate-100 rounded"></div>
+                        </div>
+                    </div>
+                    <div class="space-y-1.5 flex flex-col items-end shrink-0">
+                        <div class="h-4 w-16 bg-slate-200 rounded"></div>
+                        <div class="h-4 w-12 bg-slate-100 rounded-full"></div>
                     </div>
                 </div>
-            `).join('');
-        }
+                <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+                    <div class="h-7 w-16 bg-slate-200 rounded-xl"></div>
+                    <div class="h-7 w-16 bg-slate-200 rounded-xl"></div>
+                </div>
+            </div>`;
+        $('#expense-mobile-list').html(Array(4).fill(skeletonCard).join(''));
     }
 
     function getSettleActionHtml(item) {
@@ -519,16 +513,16 @@
     }
 
     function renderPagination(data) {
-        const info = document.getElementById('pagination-info');
-        const controls = document.getElementById('pagination-controls');
-        if (!info || !controls) return;
+        const $info = $('#pagination-info');
+        const $controls = $('#pagination-controls');
+        if (!$info.length || !$controls.length) return;
 
         const start = data.totalCount === 0 ? 0 : (data.pageNumber - 1) * data.pageSize + 1;
         const end = Math.min(data.pageNumber * data.pageSize, data.totalCount);
-        info.textContent = `Showing ${start} to ${end} of ${data.totalCount} expense${data.totalCount !== 1 ? 's' : ''}`;
+        $info.text(`Showing ${start} to ${end} of ${data.totalCount} expense${data.totalCount !== 1 ? 's' : ''}`);
 
         if (data.totalPages <= 1) {
-            controls.innerHTML = '';
+            $controls.empty();
             return;
         }
 
@@ -583,48 +577,38 @@
             </button>
         `;
 
-        controls.innerHTML = buttonsHtml;
+        $controls.html(buttonsHtml);
     }
 
     function renderTableData(data) {
-        const tbody = document.getElementById('expense-table-body');
-        const mobileList = document.getElementById('expense-mobile-list');
-        const emptyState = document.getElementById('expense-empty-state');
-        const paginationContainer = document.getElementById('expense-pagination-container');
+        const $tbody = $('#expense-table-body');
+        const $mobileList = $('#expense-mobile-list');
+        const $emptyState = $('#expense-empty-state');
+        const $paginationContainer = $('#expense-pagination-container');
 
         // Update tab count badges
-        const tabAllCount = document.getElementById('tab-all-count');
-        if (tabAllCount) tabAllCount.textContent = `(${data.allCount})`;
-
-        const tabUnsettledCount = document.getElementById('tab-unsettled-count');
-        if (tabUnsettledCount) tabUnsettledCount.textContent = `(${data.unsettledCount})`;
-
-        const tabSettledCount = document.getElementById('tab-settled-count');
-        if (tabSettledCount) tabSettledCount.textContent = `(${data.settledCount})`;
+        $('#tab-all-count').text(`(${data.allCount})`);
+        $('#tab-unsettled-count').text(`(${data.unsettledCount})`);
+        $('#tab-settled-count').text(`(${data.settledCount})`);
 
         // Update page header counters
-        const headerTotalCount = document.getElementById('header-total-count');
-        if (headerTotalCount) headerTotalCount.textContent = `${data.allCount} expense${data.allCount !== 1 ? 's' : ''}`;
-
-        const headerTotalSpent = document.getElementById('header-total-spent');
-        if (headerTotalSpent) headerTotalSpent.textContent = `${data.totalSpentFormatted} MMK`;
-
-        const remainingCountEl = document.getElementById('remaining-count');
-        if (remainingCountEl) remainingCountEl.textContent = data.unsettledCount;
+        $('#header-total-count').text(`${data.allCount} expense${data.allCount !== 1 ? 's' : ''}`);
+        $('#header-total-spent').text(`${data.totalSpentFormatted} MMK`);
+        $('#remaining-count').text(data.unsettledCount);
 
         if (!data.items || data.items.length === 0) {
-            if (tbody) tbody.innerHTML = '';
-            if (mobileList) mobileList.innerHTML = '';
-            emptyState.classList.remove('hidden');
-            paginationContainer.classList.add('hidden');
+            $tbody.empty();
+            $mobileList.empty();
+            $emptyState.removeClass('hidden');
+            $paginationContainer.addClass('hidden');
             return;
         }
 
-        emptyState.classList.add('hidden');
-        paginationContainer.classList.remove('hidden');
+        $emptyState.addClass('hidden');
+        $paginationContainer.removeClass('hidden');
 
-        if (tbody) tbody.innerHTML = data.items.map(renderRow).join('');
-        if (mobileList) mobileList.innerHTML = data.items.map(renderMobileItem).join('');
+        $tbody.html(data.items.map(renderRow).join(''));
+        $mobileList.html(data.items.map(renderMobileItem).join(''));
 
         renderPagination(data);
     }
@@ -646,24 +630,19 @@
             renderTableData(data);
         } catch (err) {
             console.error('Failed to fetch expenses', err);
-            const tbody = document.getElementById('expense-table-body');
-            if (tbody) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6" class="py-10 text-center text-xs text-rose-500 font-semibold">
-                            Failed to load expenses.
-                            <button onclick="fetchExpenses()" class="underline font-bold ml-1 text-brand-600">Retry</button>
-                        </td>
-                    </tr>`;
-            }
-            const mobileList = document.getElementById('expense-mobile-list');
-            if (mobileList) {
-                mobileList.innerHTML = `
-                    <div class="py-10 text-center text-xs text-rose-500 font-semibold">
+            const errorRow = `
+                <tr>
+                    <td colspan="6" class="py-10 text-center text-xs text-rose-500 font-semibold">
                         Failed to load expenses.
                         <button onclick="fetchExpenses()" class="underline font-bold ml-1 text-brand-600">Retry</button>
-                    </div>`;
-            }
+                    </td>
+                </tr>`;
+            $('#expense-table-body').html(errorRow);
+            $('#expense-mobile-list').html(`
+                <div class="py-10 text-center text-xs text-rose-500 font-semibold">
+                    Failed to load expenses.
+                    <button onclick="fetchExpenses()" class="underline font-bold ml-1 text-brand-600">Retry</button>
+                </div>`);
         } finally {
             isFetching = false;
         }
@@ -673,25 +652,17 @@
         currentStatus = status;
         currentPage = 1;
 
-        document.querySelectorAll('.expense-filter-btn').forEach(btn => {
-            if (btn.getAttribute('data-status') === status) {
-                btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
-                btn.classList.remove('text-slate-600', 'font-semibold');
-            } else {
-                btn.classList.remove('bg-white', 'text-slate-900', 'shadow-sm', 'font-bold');
-                btn.classList.add('text-slate-600', 'font-semibold');
-            }
+        $('.expense-filter-btn').each(function () {
+            const isMatch = $(this).attr('data-status') === status;
+            $(this).toggleClass('bg-white text-slate-900 shadow-sm font-bold', isMatch)
+                   .toggleClass('text-slate-600 font-semibold', !isMatch);
         });
 
         fetchExpenses();
     }
 
     function onSearchInput(val) {
-        const clearBtn = document.getElementById('clear-search-btn');
-        if (clearBtn) {
-            if (val && val.length > 0) clearBtn.classList.remove('hidden');
-            else clearBtn.classList.add('hidden');
-        }
+        $('#clear-search-btn').toggleClass('hidden', !val || val.length === 0);
 
         clearTimeout(searchTimeout);
         searchTimeout = setTimeout(() => {
@@ -702,10 +673,8 @@
     }
 
     function clearSearch() {
-        const input = document.getElementById('expense-search-input');
-        if (input) input.value = '';
-        const clearBtn = document.getElementById('clear-search-btn');
-        if (clearBtn) clearBtn.classList.add('hidden');
+        $('#expense-search-input').val('');
+        $('#clear-search-btn').addClass('hidden');
         currentSearch = '';
         currentPage = 1;
         fetchExpenses();
@@ -713,10 +682,8 @@
 
     function resetFilters() {
         currentSearch = '';
-        const input = document.getElementById('expense-search-input');
-        if (input) input.value = '';
-        const clearBtn = document.getElementById('clear-search-btn');
-        if (clearBtn) clearBtn.classList.add('hidden');
+        $('#expense-search-input').val('');
+        $('#clear-search-btn').addClass('hidden');
         setExpenseFilter('all');
     }
 
@@ -733,48 +700,47 @@
 
     // Settle single share via API and live refresh table
     async function settleShare(btn) {
-        const recordId = parseInt(btn.dataset.recordId, 10);
-        const originalHtml = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = `
+        const $btn = $(btn);
+        const recordId = parseInt($btn.attr('data-record-id'), 10);
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).html(`
             <svg class="animate-spin h-3.5 w-3.5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            <span>Settling…</span>`;
+            <span>Settling…</span>`);
         try {
             await api.settleShare(recordId, LIST_ID, GROUP_ID);
             showToast('Share settled successfully!', 'success');
             fetchExpenses();
         } catch(e) {
             showToast(e.response?.data?.message ?? 'Failed to confirm.', 'error');
-            btn.disabled = false;
-            btn.innerHTML = originalHtml;
+            $btn.prop('disabled', false).html(originalHtml);
         }
     }
 
     // Rename List
     function openEditModal() {
-        const el = document.getElementById('edit-list-modal');
-        if (el) el.classList.replace('hidden','flex');
+        $('#edit-list-modal').removeClass('hidden').addClass('flex');
     }
     function closeModal(id) {
-        const el = document.getElementById(id);
-        if (el) el.classList.replace('flex','hidden');
+        $(`#${id}`).removeClass('flex').addClass('hidden');
     }
 
     async function saveListEdit() {
-        const name = document.getElementById('edit-list-name').value.trim();
-        const errBox = document.getElementById('edit-list-error');
-        if (!name) { errBox.textContent = 'Name is required.'; errBox.classList.remove('hidden'); return; }
+        const name = $('#edit-list-name').val().trim();
+        const $errBox = $('#edit-list-error');
+        if (!name) {
+            $errBox.text('Name is required.').removeClass('hidden');
+            return;
+        }
         try {
             await api.editList(LIST_ID, name);
             showToast('List renamed.', 'success');
             closeModal('edit-list-modal');
-            document.querySelector('h1').textContent = name;
+            $('h1').text(name);
         } catch(e) {
-            errBox.textContent = e.response?.data?.message ?? 'Failed to rename.';
-            errBox.classList.remove('hidden');
+            $errBox.text(e.response?.data?.message ?? 'Failed to rename.').removeClass('hidden');
         }
     }
 
@@ -803,7 +769,7 @@
     }
 
     // Initial load
-    document.addEventListener('DOMContentLoaded', () => {
+    $(function () {
         fetchExpenses();
     });
 </script>

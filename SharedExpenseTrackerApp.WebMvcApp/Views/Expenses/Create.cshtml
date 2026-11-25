@@ -9,6 +9,7 @@
     long currentUserId = (long)(ViewData["CurrentUserId"] ?? 0L);
     var defaultPayer = members.FirstOrDefault(m => m.UserId == currentUserId) ?? members.FirstOrDefault();
     string defaultPayerName = defaultPayer?.FullName ?? "Selected payer";
+    long defaultPayerId = defaultPayer?.UserId ?? currentUserId;
 }
 
 <div class="mx-auto max-w-3xl px-4 sm:px-6 py-8 sm:py-10 pb-28">
@@ -109,7 +110,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3" id="payer-cards">
                     @foreach (var m in members)
                     {
-                        var isDefaultPayer = m.UserId == currentUserId;
+                        var isDefaultPayer = m.UserId == defaultPayerId;
                         <label class="payer-card relative flex items-center gap-3 p-3 rounded-2xl border cursor-pointer select-none transition-[border-color,background-color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.98] @(isDefaultPayer ? "border-brand-500 bg-brand-50/60 shadow-xs ring-2 ring-brand-500/20" : "border-slate-200 bg-white hover:bg-slate-50/80 hover:border-slate-300")">
                             <input type="radio" name="paidByUserId" value="@m.UserId" @(isDefaultPayer ? "checked" : "")
                                    class="sr-only" onchange="handlePayerChanged(@m.UserId)" />
@@ -187,11 +188,12 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="member-cards-container">
                 @foreach (var m in members)
                 {
-                    <label class="member-share-card relative flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50/70 hover:border-slate-300 cursor-pointer select-none transition-[border-color,background-color,box-shadow] duration-150 ease-out motion-safe:active:scale-[0.99]"
-                           id="member-card-@m.UserId" data-user-id="@m.UserId">
+                    bool isDefaultChecked = members.Count > 1 ? m.UserId != defaultPayerId : true;
+                    <div class="member-share-card relative flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 bg-white transition-[border-color,background-color,box-shadow] duration-150 ease-out"
+                         id="member-card-@m.UserId" data-user-id="@m.UserId">
                         <div class="flex items-center gap-3 min-w-0">
-                            <input type="checkbox" value="@m.UserId" checked
-                                   class="member-cb h-4 w-4 rounded-md border-slate-300 text-brand-600 focus:ring-2 focus:ring-brand-500/20 focus:ring-offset-0 transition-[border-color,background-color] duration-150 ease-out"
+                            <input type="checkbox" value="@m.UserId" @(isDefaultChecked ? "checked" : "")
+                                   class="member-cb h-4 w-4 rounded-md border-slate-300 text-brand-600 focus:ring-2 focus:ring-brand-500/20 focus:ring-offset-0 transition-[border-color,background-color] duration-150 ease-out cursor-pointer"
                                    onchange="handleInputsChanged()" />
                             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200/80">
                                 @(string.IsNullOrWhiteSpace(m.FullName) ? "?" : m.FullName.Trim()[0].ToString().ToUpper())
@@ -206,7 +208,7 @@
                         <div class="text-right ps-2">
                             <span class="member-share-preview text-xs font-bold tabular-nums text-slate-800">0 MMK</span>
                         </div>
-                    </label>
+                    </div>
                 }
             </div>
 
@@ -243,62 +245,40 @@
         const GROUP_ID = @groupId;
 
         function getSelectedPayerName() {
-            const activeRadio = document.querySelector('input[name="paidByUserId"]:checked');
-            if (activeRadio) {
-                const card = activeRadio.closest('.payer-card');
-                const nameEl = card ? card.querySelector('.payer-name') : null;
-                if (nameEl) return nameEl.textContent.trim();
-            }
-            return "The payer";
+            const name = $('input[name="paidByUserId"]:checked').closest('.payer-card').find('.payer-name').text().trim();
+            return name || "The payer";
         }
 
         function handlePayerChanged(newPayerId) {
-            document.querySelectorAll('.payer-card').forEach(c => {
-                c.classList.remove('border-brand-500', 'bg-brand-50/60', 'shadow-xs', 'ring-2', 'ring-brand-500/20');
-                c.classList.add('border-slate-200', 'bg-white');
-            });
-            const activeRadio = document.querySelector(`input[name="paidByUserId"][value="${newPayerId}"]`);
-            if (activeRadio) {
-                activeRadio.closest('.payer-card')?.classList.remove('border-slate-200', 'bg-white');
-                activeRadio.closest('.payer-card')?.classList.add('border-brand-500', 'bg-brand-50/60', 'shadow-xs', 'ring-2', 'ring-brand-500/20');
-            }
+            $('.payer-card').removeClass('border-brand-500 bg-brand-50/60 shadow-xs ring-2 ring-brand-500/20').addClass('border-slate-200 bg-white');
+            $(`input[name="paidByUserId"][value="${newPayerId}"]`).closest('.payer-card')
+                .removeClass('border-slate-200 bg-white')
+                .addClass('border-brand-500 bg-brand-50/60 shadow-xs ring-2 ring-brand-500/20');
 
-            const payerNameEl = document.getElementById('treat-payer-name-display');
-            if (payerNameEl) {
-                payerNameEl.textContent = getSelectedPayerName();
+            $('#treat-payer-name-display').text(getSelectedPayerName());
+
+            if ($('.member-cb').length > 1) {
+                $(`.member-cb[value="${newPayerId}"]`).prop('checked', false);
+                $('.member-cb').not(`[value="${newPayerId}"]`).prop('checked', true);
             }
 
             handleInputsChanged();
         }
 
         function toggleTreat(isOn) {
-            const shareSection = document.getElementById('share-among-section');
-            const treatActiveBanner = document.getElementById('treat-active-banner');
-            const treatCard = document.getElementById('treat-card');
-            const payerNameEl = document.getElementById('treat-payer-name-display');
+            $('#share-among-section').toggleClass('hidden', isOn);
+            $('#treat-active-banner').toggleClass('hidden', !isOn);
+            $('#treat-card').toggleClass('ring-2 ring-indigo-300 border-indigo-300 bg-indigo-50/80', isOn);
 
             if (isOn) {
-                // Hide the Share Among section
-                shareSection.classList.add('hidden');
-                treatActiveBanner.classList.remove('hidden');
-                treatCard.classList.add('ring-2', 'ring-indigo-300', 'border-indigo-300', 'bg-indigo-50/80');
-                if (payerNameEl) {
-                    payerNameEl.textContent = getSelectedPayerName();
-                }
-            } else {
-                // Restore the Share Among section
-                shareSection.classList.remove('hidden');
-                treatActiveBanner.classList.add('hidden');
-                treatCard.classList.remove('ring-2', 'ring-indigo-300', 'border-indigo-300', 'bg-indigo-50/80');
+                $('#treat-payer-name-display').text(getSelectedPayerName());
             }
 
             handleInputsChanged();
         }
 
         function selectAllMembers(select) {
-            document.querySelectorAll('.member-cb').forEach(cb => {
-                cb.checked = select;
-            });
+            $('.member-cb').prop('checked', select);
             handleInputsChanged();
         }
 
@@ -330,104 +310,89 @@
         }
 
         function handleInputsChanged() {
-            const total = parseFloat(document.getElementById('exp-amount').value) || 0;
-            const isTreatOn = document.getElementById('treat-toggle').checked;
+            const total = parseFloat($('#exp-amount').val()) || 0;
+            const isTreatOn = $('#treat-toggle').is(':checked');
 
-            // If Payer Treat is active, the share section is hidden and no split is required
-            if (isTreatOn) {
-                return;
-            }
+            if (isTreatOn) return;
 
-            // Collect checked members
-            const checkedBoxes = Array.from(document.querySelectorAll('.member-cb:checked'));
-            const sharersCount = checkedBoxes.length;
+            const $checkedBoxes = $('.member-cb:checked');
+            const sharersCount = $checkedBoxes.length;
 
-            // Header update
-            const headerTitle = document.getElementById('share-section-title');
-            const headerSub = document.getElementById('share-section-subtitle');
-            headerTitle.textContent = "3. Share Among";
-            headerSub.textContent = `Distributed among ${sharersCount} participant${sharersCount === 1 ? '' : 's'}.`;
+            $('#share-section-title').text("3. Share Among");
+            $('#share-section-subtitle').text(`Distributed among ${sharersCount} participant${sharersCount === 1 ? '' : 's'}.`);
 
-            // Calculate and distribute friendly shares
             const friendlyShares = calculateFriendlyShares(total, sharersCount);
+            const checkedArray = $checkedBoxes.toArray();
 
-            // Update live preview per member
-            document.querySelectorAll('.member-share-card').forEach(card => {
-                const cb = card.querySelector('.member-cb');
-                const previewEl = card.querySelector('.member-share-preview');
-                if (cb.checked) {
-                    const idx = checkedBoxes.indexOf(cb);
+            $('.member-share-card').each(function () {
+                const cb = $(this).find('.member-cb')[0];
+                const $preview = $(this).find('.member-share-preview');
+                if (cb && cb.checked) {
+                    const idx = checkedArray.indexOf(cb);
                     const share = (idx >= 0 && idx < friendlyShares.length) ? friendlyShares[idx] : 0;
-                    previewEl.textContent = `${share.toLocaleString()} MMK`;
-                    previewEl.className = 'member-share-preview text-xs font-bold tabular-nums text-slate-800';
+                    $preview.text(`${share.toLocaleString()} MMK`)
+                        .attr('class', 'member-share-preview text-xs font-bold tabular-nums text-slate-800');
                 } else {
-                    previewEl.textContent = '0 MMK';
-                    previewEl.className = 'member-share-preview text-xs font-normal tabular-nums text-slate-400';
+                    $preview.text('0 MMK')
+                        .attr('class', 'member-share-preview text-xs font-normal tabular-nums text-slate-400');
                 }
             });
 
-            // Rounding summary callout
-            const summaryEl = document.getElementById('rounding-summary');
-            const sumEl = document.getElementById('rounding-total-sum');
+            const $summary = $('#rounding-summary');
+            const $sum = $('#rounding-total-sum');
 
             if (total <= 0) {
-                summaryEl.textContent = 'Enter an amount to preview split calculations.';
-                sumEl.textContent = '';
+                $summary.text('Enter an amount to preview split calculations.');
+                $sum.text('');
             } else if (sharersCount === 0) {
-                summaryEl.textContent = 'Select at least one member to share the expense.';
-                sumEl.textContent = '';
+                $summary.text('Select at least one member to share the expense.');
+                $sum.text('');
             } else {
                 const sumShares = friendlyShares.reduce((a, b) => a + b, 0);
-                summaryEl.textContent = `Split: ${sharersCount} ${sharersCount === 1 ? 'person' : 'people'} · Exact sum matches total.`;
-                sumEl.textContent = `Sum: ${sumShares.toLocaleString()} MMK`;
+                $summary.text(`Split: ${sharersCount} ${sharersCount === 1 ? 'person' : 'people'} · Exact sum matches total.`);
+                $sum.text(`Sum: ${sumShares.toLocaleString()} MMK`);
             }
         }
 
         async function submitExpense() {
-            const name = document.getElementById('exp-name').value.trim();
-            const amount = parseFloat(document.getElementById('exp-amount').value);
-            const notes = document.getElementById('exp-notes').value.trim() || null;
-            const paidBy = parseInt(document.querySelector('input[name="paidByUserId"]:checked')?.value || '0');
-            const isTreat = document.getElementById('treat-toggle').checked;
-            const errBox = document.getElementById('form-error');
-            const btn = document.getElementById('save-btn');
+            const name = $('#exp-name').val().trim();
+            const amount = parseFloat($('#exp-amount').val());
+            const notes = $('#exp-notes').val().trim() || null;
+            const paidBy = parseInt($('input[name="paidByUserId"]:checked').val() || '0');
+            const isTreat = $('#treat-toggle').is(':checked');
+            const $err = $('#form-error');
+            const $btn = $('#save-btn');
 
             if (!name) {
-                errBox.textContent = 'Please enter an expense title.';
-                errBox.classList.remove('hidden');
-                document.getElementById('exp-name').focus();
+                $err.text('Please enter an expense title.').removeClass('hidden');
+                $('#exp-name').trigger('focus');
                 return;
             }
 
             if (!amount || amount <= 0) {
-                errBox.textContent = 'Please enter a valid amount greater than 0.';
-                errBox.classList.remove('hidden');
-                document.getElementById('exp-amount').focus();
+                $err.text('Please enter a valid amount greater than 0.').removeClass('hidden');
+                $('#exp-amount').trigger('focus');
                 return;
             }
 
             if (!paidBy) {
-                errBox.textContent = 'Please select who paid the bill.';
-                errBox.classList.remove('hidden');
+                $err.text('Please select who paid the bill.').removeClass('hidden');
                 return;
             }
 
             let selectedIds = [];
             if (isTreat) {
-                // When payer treats, include all group members so everyone gets a settled 0 MMK share record
-                selectedIds = Array.from(document.querySelectorAll('.member-cb')).map(c => parseInt(c.value));
+                selectedIds = $('.member-cb').map((_, c) => parseInt(c.value)).get();
             } else {
-                selectedIds = Array.from(document.querySelectorAll('.member-cb:checked')).map(c => parseInt(c.value));
+                selectedIds = $('.member-cb:checked').map((_, c) => parseInt(c.value)).get();
                 if (selectedIds.length === 0) {
-                    errBox.textContent = 'Please select at least one member to split with.';
-                    errBox.classList.remove('hidden');
+                    $err.text('Please select at least one member to split with.').removeClass('hidden');
                     return;
                 }
             }
 
-            errBox.classList.add('hidden');
-            btn.disabled = true;
-            btn.textContent = 'Saving…';
+            $err.addClass('hidden');
+            $btn.prop('disabled', true).text('Saving…');
 
             try {
                 await api.createExpense(
@@ -438,22 +403,20 @@
                     amount,
                     paidBy,
                     selectedIds,
-                    isTreat,                  // excludePayerFromShare
-                    isTreat ? amount : null,  // treatedAmount (full treat covers 100%)
-                    selectedCategory || null  // category
+                    isTreat,
+                    isTreat ? amount : null,
+                    selectedCategory || null
                 );
                 showToast('Expense added successfully!', 'success');
                 setTimeout(() => { window.location.href = `/Lists/Details/${LIST_ID}`; }, 600);
             } catch (e) {
-                errBox.textContent = e.response?.data?.message ?? 'Failed to save expense. Please check your inputs.';
-                errBox.classList.remove('hidden');
-                btn.disabled = false;
-                btn.innerHTML = `
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                                        </svg>
-                                        Save Expense
-                                    `;
+                $err.text(e.response?.data?.message ?? 'Failed to save expense. Please check your inputs.').removeClass('hidden');
+                $btn.prop('disabled', false).html(`
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Save Expense
+                `);
             }
         }
 
@@ -466,29 +429,25 @@
         }
 
         function updateCategoryChips() {
-            document.querySelectorAll('.cat-chip').forEach(btn => {
-                const cat = btn.getAttribute('data-cat');
-                const isSelected = cat === selectedCategory;
+            $('.cat-chip').each(function () {
+                const isSelected = $(this).attr('data-cat') === selectedCategory;
                 if (isSelected) {
-                    btn.className = 'cat-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-brand-500 bg-brand-50/70 text-xs font-bold text-brand-700 shadow-xs ring-1 ring-brand-500/30 transition-[border-color,background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.96]';
-                    const icon = btn.querySelector('svg');
-                    if (icon) {
-                        icon.classList.remove('text-slate-400');
-                        icon.classList.add('text-brand-600');
-                    }
+                    $(this).attr('class', 'cat-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-brand-500 bg-brand-50/70 text-xs font-bold text-brand-700 shadow-xs ring-1 ring-brand-500/30 transition-[border-color,background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.96]');
+                    $(this).find('svg').removeClass('text-slate-400').addClass('text-brand-600');
                 } else {
-                    btn.className = 'cat-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-[border-color,background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.96] shadow-2xs';
-                    const icon = btn.querySelector('svg');
-                    if (icon) {
-                        icon.classList.remove('text-brand-600');
-                        icon.classList.add('text-slate-400');
-                    }
+                    $(this).attr('class', 'cat-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-[border-color,background-color,color,box-shadow,transform] duration-150 ease-out motion-safe:active:scale-[0.96] shadow-2xs');
+                    $(this).find('svg').removeClass('text-brand-600').addClass('text-slate-400');
                 }
             });
         }
 
         // Initialize state on page load
-        document.addEventListener("DOMContentLoaded", function() {
+        $(function () {
+            const initialPayerId = $('input[name="paidByUserId"]:checked').val();
+            if (initialPayerId && $('.member-cb').length > 1) {
+                $(`.member-cb[value="${initialPayerId}"]`).prop('checked', false);
+                $('.member-cb').not(`[value="${initialPayerId}"]`).prop('checked', true);
+            }
             handleInputsChanged();
             updateCategoryChips();
         });

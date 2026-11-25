@@ -153,25 +153,24 @@
     function copyCode(btn, code) {
         navigator.clipboard.writeText(code).then(() => {
             if (window.showToast) {
-                window.showToast('success', 'Share code copied to clipboard!');
+                window.showToast('Share code copied to clipboard!', 'success');
             } else {
-                const original = btn.innerHTML;
-                btn.innerHTML = '<span>Copied!</span>';
-                setTimeout(() => { btn.innerHTML = original; }, 1500);
+                const $btn = $(btn);
+                const original = $btn.html();
+                $btn.html('<span>Copied!</span>');
+                setTimeout(() => { $btn.html(original); }, 1500);
             }
         });
     }
 
-    const searchInput = document.getElementById('group-search');
-    if (searchInput) {
-        searchInput.addEventListener('input', function () {
-            const query = this.value.trim().toLowerCase();
-            const cards = document.querySelectorAll('.group-card');
-            cards.forEach(card => {
-                const name = card.getAttribute('data-name') || '';
-                card.style.display = name.includes(query) ? '' : 'none';
+    $(function () {
+        $('#group-search').on('input', function () {
+            const query = $(this).val().trim().toLowerCase();
+            $('.group-card').each(function () {
+                const name = $(this).attr('data-name') || '';
+                $(this).toggle(name.includes(query));
             });
         });
-    }
+    });
 </script>
 }

@@ -46,6 +46,9 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <!-- Lucide Animated Icons Stylesheet -->
     <link rel="stylesheet" href="~/css/lucide-animated.css" asp-append-version="true" />
+
+    <!-- jQuery (installed locally) -->
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
 </head>
 <body class="flex flex-col min-h-screen bg-slate-50 font-sans text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
 
@@ -78,8 +81,6 @@
     </footer>
 
     <!-- ── Scripts ──────────────────────────────────────────────────────── -->
-    <!-- Axios CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <!-- SignalR (libman installed) -->
     <script src="~/js/signalr/dist/browser/signalr.min.js"></script>
     <!-- App JS -->
@@ -89,7 +90,7 @@
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
-        document.addEventListener("DOMContentLoaded", function () {
+        $(function () {
             if (window.lucide) {
                 window.lucide.createIcons();
             }

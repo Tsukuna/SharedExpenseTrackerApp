@@ -59,17 +59,14 @@
 
 @section scripts {
 <script>
-    const sc = document.getElementById('shareCode');
-    if (sc) {
-        sc.addEventListener('input', () => { sc.value = sc.value.toUpperCase(); });
-    }
+    $(function () {
+        $('#shareCode').on('input', function () {
+            $(this).val($(this).val().toUpperCase());
+        });
 
-    document.getElementById('join-form')?.addEventListener('submit', function () {
-        const btn = document.getElementById('join-btn');
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Joining group…';
-        }
+        $('#join-form').on('submit', function () {
+            $('#join-btn').prop('disabled', true).text('Joining group…');
+        });
     });
 </script>
 }

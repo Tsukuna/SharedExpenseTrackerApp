@@ -6,7 +6,7 @@ public static class SessionHelper
     private const string FullNameKey = "FullName";
     private const string PhoneNumberKey = "PhoneNumber";
 
-    // ─── Setters ──────────────────────────────────────────────────────────────
+    // Setters
     public static void SetUserId(this ISession session, long userId)
         => session.SetString(UserIdKey, userId.ToString());
 
@@ -16,7 +16,7 @@ public static class SessionHelper
     public static void SetPhoneNumber(this ISession session, string phone)
         => session.SetString(PhoneNumberKey, phone);
 
-    // ─── Getters ──────────────────────────────────────────────────────────────
+    // Getters
     public static long? GetUserId(this ISession session)
     {
         var val = session.GetString(UserIdKey);
@@ -29,7 +29,7 @@ public static class SessionHelper
     public static string? GetPhoneNumber(this ISession session)
         => session.GetString(PhoneNumberKey);
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
+    // Helpers
     public static bool IsAuthenticated(this ISession session)
         => session.GetUserId().HasValue;
 

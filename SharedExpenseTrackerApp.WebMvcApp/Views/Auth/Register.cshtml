@@ -129,42 +129,38 @@
 
 @section scripts {
 <script>
-    document.getElementById('toggle-password')?.addEventListener('click', function () {
-        const p = document.getElementById('password');
-        if (p) p.type = p.type === 'password' ? 'text' : 'password';
-    });
+    $(function () {
+        $('#toggle-password').on('click', function () {
+            const $p = $('#password');
+            $p.attr('type', $p.attr('type') === 'password' ? 'text' : 'password');
+        });
 
-    document.getElementById('toggle-confirm-password')?.addEventListener('click', function () {
-        const p = document.getElementById('confirmPassword');
-        if (p) p.type = p.type === 'password' ? 'text' : 'password';
-    });
+        $('#toggle-confirm-password').on('click', function () {
+            const $p = $('#confirmPassword');
+            $p.attr('type', $p.attr('type') === 'password' ? 'text' : 'password');
+        });
 
-    const pwdInput     = document.getElementById('password');
-    const confirmInput = document.getElementById('confirmPassword');
-    const hint         = document.getElementById('confirm-pwd-hint');
+        const $pwd = $('#password');
+        const $confirm = $('#confirmPassword');
+        const $hint = $('#confirm-pwd-hint');
 
-    function checkMatch() {
-        if (!confirmInput || !pwdInput || !hint) return;
-        const mismatch = confirmInput.value.length > 0 && pwdInput.value !== confirmInput.value;
-        hint.classList.toggle('hidden', !mismatch);
-        confirmInput.classList.toggle('border-rose-400', mismatch);
-        confirmInput.classList.toggle('focus:border-rose-500', mismatch);
-    }
-    pwdInput?.addEventListener('input', checkMatch);
-    confirmInput?.addEventListener('input', checkMatch);
-
-    document.getElementById('register-form')?.addEventListener('submit', function (e) {
-        if (pwdInput && confirmInput && pwdInput.value !== confirmInput.value) {
-            e.preventDefault();
-            hint?.classList.remove('hidden');
-            confirmInput.focus();
-            return;
+        function checkMatch() {
+            const mismatch = $confirm.val().length > 0 && $pwd.val() !== $confirm.val();
+            $hint.toggleClass('hidden', !mismatch);
+            $confirm.toggleClass('border-rose-400 focus:border-rose-500', mismatch);
         }
-        const btn = document.getElementById('register-btn');
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = 'Creating account…';
-        }
+
+        $pwd.add($confirm).on('input', checkMatch);
+
+        $('#register-form').on('submit', function (e) {
+            if ($pwd.val() !== $confirm.val()) {
+                e.preventDefault();
+                $hint.removeClass('hidden');
+                $confirm.trigger('focus');
+                return;
+            }
+            $('#register-btn').prop('disabled', true).text('Creating account…');
+        });
     });
 </script>
 }

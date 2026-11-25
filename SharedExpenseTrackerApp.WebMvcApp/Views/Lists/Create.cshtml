@@ -54,42 +54,36 @@
 
 @section scripts {
 <script>
-    document.getElementById('create-list-btn')?.addEventListener('click', async function () {
-        const nameInput = document.getElementById('listName');
-        const name = nameInput?.value.trim();
-        const errBox = document.getElementById('list-error');
-        const btn = this;
+    $(function () {
+        $('#create-list-btn').on('click', async function () {
+            const $nameInput = $('#listName');
+            const name = $nameInput.val().trim();
+            const $errBox = $('#list-error');
+            const $btn = $(this);
 
-        if (!name) {
-            if (errBox) {
-                errBox.textContent = 'Please enter a list name.';
-                errBox.classList.remove('hidden');
+            if (!name) {
+                $errBox.text('Please enter a list name.').removeClass('hidden');
+                $nameInput.trigger('focus');
+                return;
             }
-            nameInput?.focus();
-            return;
-        }
 
-        btn.disabled = true;
-        btn.textContent = 'Creating…';
-        errBox?.classList.add('hidden');
+            $btn.prop('disabled', true).text('Creating…');
+            $errBox.addClass('hidden');
 
-        try {
-            const res = await api.createList(@groupId, name);
-            window.location.href = `/Lists/Details/${res.data.listId}`;
-        } catch (e) {
-            if (errBox) {
-                errBox.textContent = e.response?.data?.message ?? 'Failed to create list. Please try again.';
-                errBox.classList.remove('hidden');
+            try {
+                const res = await api.createList(@groupId, name);
+                window.location.href = `/Lists/Details/${res.data.listId}`;
+            } catch (e) {
+                $errBox.text(e.response?.data?.message ?? 'Failed to create list. Please try again.').removeClass('hidden');
+                $btn.prop('disabled', false).text('Create list');
             }
-            btn.disabled = false;
-            btn.textContent = 'Create list';
-        }
-    });
+        });
 
-    document.getElementById('listName')?.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-            document.getElementById('create-list-btn')?.click();
-        }
+        $('#listName').on('keydown', function (e) {
+            if (e.key === 'Enter') {
+                $('#create-list-btn').trigger('click');
+            }
+        });
     });
 </script>
 }
