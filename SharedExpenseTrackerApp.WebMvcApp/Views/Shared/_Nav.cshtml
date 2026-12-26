@@ -3,28 +3,41 @@
     var isAuth   = !string.IsNullOrEmpty(Context.Session.GetString("UserId"));
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
     var currentAction     = ViewContext.RouteData.Values["action"]?.ToString();
+    var isLandingPage     = currentController == "Home" && currentAction == "Index";
 }
 
-<nav class="sticky top-0 z-40 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm transition-all">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6 h-full flex items-center justify-between">
+<nav class="sticky top-0 z-40 h-16 bg-surface/90 dark:bg-surface-dark/90 backdrop-blur-md border-b border-border dark:border-border-dark">
+    <div class="mx-auto max-w-6xl px-3.5 sm:px-6 h-full flex items-center justify-between gap-2">
 
         <!-- Logo & Main Nav -->
-        <div class="flex items-center gap-6">
-            <a asp-controller="Groups" asp-action="Index"
-               class="group flex items-center gap-2.5 text-brand-600 font-bold text-xl tracking-tight transition-transform active:scale-95">
-                <div class="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden border border-slate-200/80 bg-white shadow-sm group-hover:shadow-brand-500/20 group-hover:border-brand-200 transition-all">
-                    <img src="~/logo.jpg" alt="SplitWise" class="h-full w-full object-cover" />
+        <div class="flex items-center gap-5 min-w-0">
+            <a asp-controller="Home" asp-action="Index"
+               class="group flex items-center gap-2.5 font-extrabold text-lg sm:text-xl tracking-tight text-text dark:text-text-dark transition-transform duration-150 ease-out motion-safe:active:scale-[0.96] shrink-0">
+                <div class="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden bg-surface dark:bg-surface-dark shadow-surface group-hover:ring-2 group-hover:ring-primary/40 transition-shadow duration-150">
+                    <img src="~/logo.jpg" alt="SplitWise" class="h-full w-full object-cover outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10" />
                 </div>
-                <span class="bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent group-hover:from-brand-600 group-hover:to-indigo-600 transition-colors">SplitWise</span>
+                <span>SplitWise</span>
             </a>
 
             @if (isAuth)
             {
-                <div class="hidden md:flex items-center gap-1 pl-4 border-l border-slate-200">
+                <div class="hidden md:flex items-center gap-1 pl-4 border-l border-border dark:border-border-dark">
                     <a asp-controller="Groups" asp-action="Index"
-                       class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors @(currentController == "Groups" ? "text-brand-600 bg-brand-50 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100")">
+                       class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors duration-150 @(currentController == "Groups" ? "text-primary-700 dark:text-primary-light bg-primary-50 dark:bg-primary-900/30 font-semibold" : "text-text-secondary dark:text-text-dark-secondary hover:text-text dark:hover:text-text-dark hover:bg-surface-2 dark:hover:bg-surface-dark-2")">
                         My Groups
                     </a>
+                    <a asp-controller="Home" asp-action="Index"
+                       class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors duration-150 @(isLandingPage ? "text-primary-700 dark:text-primary-light bg-primary-50 dark:bg-primary-900/30 font-semibold" : "text-text-secondary dark:text-text-dark-secondary hover:text-text dark:hover:text-text-dark hover:bg-surface-2 dark:hover:bg-surface-dark-2")">
+                        Overview
+                    </a>
+                </div>
+            }
+            else if (isLandingPage)
+            {
+                <div class="hidden md:flex items-center gap-1 pl-4 border-l border-border dark:border-border-dark">
+                    <a href="#workflow" class="px-3 py-1.5 text-sm font-medium rounded-lg text-text-secondary dark:text-text-dark-secondary hover:text-primary-700 dark:hover:text-primary-light hover:bg-surface-2 dark:hover:bg-surface-dark-2 transition-[background-color,color] duration-150">How It Works</a>
+                    <a href="#capabilities" class="px-3 py-1.5 text-sm font-medium rounded-lg text-text-secondary dark:text-text-dark-secondary hover:text-primary-700 dark:hover:text-primary-light hover:bg-surface-2 dark:hover:bg-surface-dark-2 transition-[background-color,color] duration-150">Capabilities</a>
+                    <a href="#settlements" class="px-3 py-1.5 text-sm font-medium rounded-lg text-text-secondary dark:text-text-dark-secondary hover:text-primary-700 dark:hover:text-primary-light hover:bg-surface-2 dark:hover:bg-surface-dark-2 transition-[background-color,color] duration-150">Partial Settlements</a>
                 </div>
             }
         </div>
@@ -32,17 +45,31 @@
         @if (isAuth)
         {
             <!-- Desktop Right Area -->
-            <div class="hidden sm:flex items-center gap-3">
+            <div class="hidden sm:flex items-center gap-2.5">
                 <!-- Live unpaid badge -->
                 <span id="global-unpaid-badge"
-                      class="hidden items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-xs font-semibold text-rose-600 shadow-sm animate-pulse">
+                      class="hidden items-center gap-1.5 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 px-3 py-1 text-xs font-semibold text-rose-600 dark:text-rose-300 shadow-sm animate-pulse">
                     <span class="flex h-2 w-2 rounded-full bg-rose-500"></span>
                     <span id="global-unpaid-count">0</span> unpaid
                 </span>
 
+                <!-- Theme Toggle -->
+                <button type="button"
+                        aria-label="Toggle dark mode"
+                        aria-pressed="false"
+                        class="theme-toggle-btn inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border dark:border-border-dark bg-surface dark:bg-surface-dark text-text-secondary dark:text-text-dark-secondary hover:text-primary dark:hover:text-primary-light hover:bg-surface-2 dark:hover:bg-surface-dark-2 motion-safe:active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 ease-out">
+                    <svg class="theme-icon-sun hidden h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                    <svg class="theme-icon-moon h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                </button>
+
                 <!-- User profile pill -->
-                <div class="flex items-center gap-2 rounded-full bg-slate-100/80 border border-slate-200/80 px-3 py-1.5 text-sm font-medium text-slate-700">
-                    <div class="flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-white text-xs font-bold uppercase shadow-sm">
+                <div class="flex items-center gap-2 rounded-full bg-surface-2 dark:bg-surface-dark-2 border border-border dark:border-border-dark px-3 py-1.5 text-sm font-medium text-text dark:text-text-dark">
+                    <div class="flex h-6 w-6 items-center justify-center rounded-full bg-primary-700 dark:bg-primary text-white text-xs font-bold uppercase shadow-xs">
                         @(string.IsNullOrWhiteSpace(fullName) ? "U" : fullName.Trim()[0].ToString())
                     </div>
                     <span class="max-w-[120px] truncate">@fullName</span>
@@ -53,7 +80,7 @@
                     @Html.AntiForgeryToken()
                     <button type="submit"
                             title="Sign out"
-                            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-all shadow-sm">
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-border dark:border-border-dark bg-surface dark:bg-surface-dark px-3 py-1.5 text-xs font-semibold text-text-secondary dark:text-text-dark-secondary hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-800 motion-safe:active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 ease-out shadow-sm">
                         <svg class="lucide lucide-log-out lucide-anim-logout h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                             <polyline points="16 17 21 12 16 7"/>
@@ -64,11 +91,23 @@
                 </form>
             </div>
 
-            <!-- Mobile Hamburger Button -->
-            <div class="sm:hidden flex items-center gap-2">
+            <!-- Mobile Controls -->
+            <div class="sm:hidden flex items-center gap-1.5">
                 <span id="global-unpaid-badge-mobile" class="hidden"></span>
+                <button type="button"
+                        aria-label="Toggle dark mode"
+                        aria-pressed="false"
+                        class="theme-toggle-btn inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border dark:border-border-dark bg-surface dark:bg-surface-dark text-text-secondary dark:text-text-dark-secondary hover:text-primary motion-safe:active:scale-[0.96] transition-[background-color,color,transform] duration-150 ease-out">
+                    <svg class="theme-icon-sun hidden h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                    <svg class="theme-icon-moon h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                </button>
                 <button type="button" id="mobile-menu-toggle" aria-label="Toggle navigation"
-                        class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-text-secondary dark:text-text-dark-secondary hover:bg-surface-2 dark:hover:bg-surface-dark-2 hover:text-text dark:hover:text-text-dark focus:outline-none focus:ring-2 focus:ring-primary">
                     <svg id="menu-icon-open" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7" />
                     </svg>
@@ -80,13 +119,25 @@
         }
         else
         {
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <button type="button"
+                        aria-label="Toggle dark mode"
+                        aria-pressed="false"
+                        class="theme-toggle-btn inline-flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-border dark:border-border-dark bg-surface dark:bg-surface-dark text-text-secondary dark:text-text-dark-secondary hover:text-primary dark:hover:text-primary-light hover:bg-surface-2 dark:hover:bg-surface-dark-2 motion-safe:active:scale-[0.96] transition-[background-color,border-color,color,transform] duration-150 ease-out">
+                    <svg class="theme-icon-sun hidden h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                    <svg class="theme-icon-moon h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                </button>
                 <a asp-controller="Auth" asp-action="Login"
-                   class="rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-600 hover:text-brand-600 hover:bg-slate-100/60 transition-colors">
+                   class="rounded-xl px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold text-text-secondary dark:text-text-dark-secondary hover:text-primary dark:hover:text-primary-light hover:bg-surface-2 dark:hover:bg-surface-dark-2 transition-colors duration-150">
                     Sign in
                 </a>
                 <a asp-controller="Auth" asp-action="Register"
-                   class="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 active:scale-95 transition-all shadow-sm shadow-brand-500/20">
+                   class="rounded-xl bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xs motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out">
                     Get started
                 </a>
             </div>
@@ -96,34 +147,41 @@
     @if (isAuth)
     {
         <!-- Mobile Dropdown Drawer -->
-        <div id="mobile-menu" class="hidden sm:hidden border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 pt-3 pb-5 space-y-3 shadow-lg">
-            <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
-                <div class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-white font-bold uppercase text-sm">
+        <div id="mobile-menu" class="hidden sm:hidden max-h-[calc(100vh-4rem)] overflow-y-auto overscroll-contain border-b border-border dark:border-border-dark bg-surface/95 dark:bg-surface-dark/95 backdrop-blur-md px-4 pt-3 pb-5 space-y-3 shadow-soft">
+            <div class="flex items-center gap-3 pb-3 border-b border-border dark:border-border-dark">
+                <div class="flex h-9 w-9 items-center justify-center rounded-full bg-primary-700 dark:bg-primary text-white font-bold uppercase text-sm">
                     @(string.IsNullOrWhiteSpace(fullName) ? "U" : fullName.Trim()[0].ToString())
                 </div>
                 <div>
-                    <div class="text-sm font-semibold text-slate-800">@fullName</div>
-                    <div class="text-xs text-slate-400">Signed in</div>
+                    <div class="text-sm font-semibold text-text dark:text-text-dark">@fullName</div>
+                    <div class="text-xs text-text-muted dark:text-text-dark-muted">Signed in</div>
                 </div>
             </div>
 
             <div class="space-y-1">
                 <a asp-controller="Groups" asp-action="Index"
-                   class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium @(currentController == "Groups" ? "bg-brand-50 text-brand-600 font-semibold" : "text-slate-700 hover:bg-slate-100")">
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium @(currentController == "Groups" ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-light font-semibold" : "text-text dark:text-text-dark hover:bg-surface-2 dark:hover:bg-surface-dark-2")">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                     </svg>
                     My Groups
                 </a>
+                <a asp-controller="Home" asp-action="Index"
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium @(isLandingPage ? "bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-light font-semibold" : "text-text dark:text-text-dark hover:bg-surface-2 dark:hover:bg-surface-dark-2")">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                    </svg>
+                    Overview
+                </a>
                 <a asp-controller="Groups" asp-action="Join"
-                   class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100">
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-text dark:text-text-dark hover:bg-surface-2 dark:hover:bg-surface-dark-2">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101" />
                     </svg>
                     Join with Code
                 </a>
                 <a asp-controller="Groups" asp-action="Create"
-                   class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-brand-600 hover:bg-brand-50">
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-primary-700 dark:text-primary-light hover:bg-primary-50 dark:hover:bg-primary-900/30">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
@@ -131,11 +189,11 @@
                 </a>
             </div>
 
-            <div class="pt-2 border-t border-slate-100">
+            <div class="pt-2 border-t border-border dark:border-border-dark">
                 <form asp-controller="Auth" asp-action="Logout" method="post" class="w-full">
                     @Html.AntiForgeryToken()
                     <button type="submit"
-                            class="w-full flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-600 hover:bg-rose-100 transition-colors">
+                            class="w-full flex items-center justify-center gap-2 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                         </svg>

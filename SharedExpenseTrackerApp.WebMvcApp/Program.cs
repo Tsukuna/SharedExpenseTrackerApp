@@ -88,7 +88,7 @@ app.Use(async (context, next) =>
 // ─── Routes ──────────────────────────────────────────────────────────────────
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Auth}/{action=Login}/{id?}");
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 // ─── SignalR Hub ──────────────────────────────────────────────────────────────
 app.MapHub<ExpenseHub>("/hubs/expense");

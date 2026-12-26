@@ -7,10 +7,25 @@
     <meta name="description" content="SplitWise — Track, split, and settle shared group expenses in real time with family and roommates." />
     <link rel="icon" type="image/jpeg" href="~/logo.jpg" asp-append-version="true" />
 
-    <!-- Google Fonts: Inter -->
+    <!-- Prevent dark-mode flash before paint -->
+    <script>
+        (function () {
+            try {
+                const stored = localStorage.getItem('theme');
+                const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (stored === 'dark' || (!stored && prefersDark)) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+
+    <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans Myanmar -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Myanmar:wght@500;700&display=swap" rel="stylesheet" />
 
     <!-- Compiled Production Tailwind CSS -->
     <link rel="stylesheet" href="~/css/tailwind.min.css" asp-append-version="true" />
@@ -19,23 +34,112 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: "class",
             theme: {
                 extend: {
-                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'sans-serif'] },
                     colors: {
                         brand: {
-                            50:  '#eef2ff',
-                            100: '#e0e7ff',
-                            200: '#c7d2fe',
-                            300: '#a5b4fc',
-                            400: '#818cf8',
-                            500: '#6366f1',
-                            600: '#4f46e5',
-                            700: '#4338ca',
-                            800: '#3730a3',
-                            900: '#312e81',
-                            950: '#1e1b4b',
-                        }
+                            50:  '#E0F7F4',
+                            100: '#B2EBF2',
+                            200: '#80DEEA',
+                            300: '#4DD0E1',
+                            400: '#26C6DA',
+                            500: '#00BFA5',
+                            600: '#00ACC1',
+                            700: '#00897B',
+                            800: '#00695C',
+                            900: '#004D40',
+                            950: '#00332C',
+                        },
+                        primary: {
+                            DEFAULT: "#00BFA5",
+                            dark: "#00897B",
+                            light: "#64FFDA",
+                            50: "#E0F7F4",
+                            100: "#B2EBF2",
+                            200: "#80DEEA",
+                            300: "#4DD0E1",
+                            400: "#26C6DA",
+                            500: "#00BFA5",
+                            600: "#00ACC1",
+                            700: "#00897B",
+                            800: "#00695C",
+                            900: "#004D40",
+                        },
+                        secondary: {
+                            DEFAULT: "#2196F3",
+                            dark: "#1565C0",
+                            light: "#64B5F6",
+                            50: "#E3F2FD",
+                            100: "#BBDEFB",
+                            200: "#90CAF9",
+                            300: "#64B5F6",
+                            400: "#42A5F5",
+                            500: "#2196F3",
+                            600: "#1E88E5",
+                            700: "#1976D2",
+                            800: "#1565C0",
+                            900: "#0D47A1",
+                        },
+                        accent: {
+                            DEFAULT: "#00E5FF",
+                            dark: "#00B8D4",
+                            light: "#84FFFF",
+                        },
+                        background: {
+                            DEFAULT: "#F8FAFC",
+                            dark: "#0F172A",
+                        },
+                        surface: {
+                            DEFAULT: "#FFFFFF",
+                            2: "#F1F5F9",
+                            dark: "#1E293B",
+                            "dark-2": "#334155",
+                        },
+                        border: {
+                            DEFAULT: "#E2E8F0",
+                            dark: "#475569",
+                        },
+                        text: {
+                            DEFAULT: "#0F172A",
+                            secondary: "#64748B",
+                            muted: "#94A3B8",
+                            dark: "#F8FAFC",
+                            "dark-secondary": "#94A3B8",
+                            "dark-muted": "#64748B",
+                        },
+                        success: {
+                            DEFAULT: "#10B981",
+                            light: "#34D399",
+                            dark: "#059669",
+                        },
+                        warning: {
+                            DEFAULT: "#F59E0B",
+                            light: "#FBBF24",
+                            dark: "#D97706",
+                        },
+                        error: {
+                            DEFAULT: "#EF4444",
+                            light: "#F87171",
+                            dark: "#DC2626",
+                        },
+                        info: {
+                            DEFAULT: "#3B82F6",
+                            light: "#60A5FA",
+                            dark: "#2563EB",
+                        },
+                    },
+                    backgroundImage: {
+                        "gradient-primary": "linear-gradient(135deg, #00BFA5 0%, #2196F3 100%)",
+                        "gradient-logo": "linear-gradient(135deg, #00BFA5 0%, #26C6DA 25%, #42A5F5 75%, #1E88E5 100%)",
+                        "gradient-soft": "linear-gradient(135deg, #E0F7F4 0%, #E3F2FD 100%)",
+                    },
+                    boxShadow: {
+                        soft: "0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.03)",
+                        primary: "0 1px 2px 0 rgba(0, 191, 165, 0.12)",
+                        secondary: "0 1px 2px 0 rgba(33, 150, 243, 0.12)",
+                        card: "0 1px 3px 0 rgba(15, 23, 42, 0.04)",
                     }
                 }
             }
@@ -50,7 +154,7 @@
     <!-- jQuery (installed locally) -->
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
 </head>
-<body class="flex flex-col min-h-screen bg-slate-50 font-sans text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
+<body class="flex flex-col min-h-screen bg-background dark:bg-background-dark font-sans text-text dark:text-text-dark antialiased selection:bg-primary selection:text-white">
 
     <!-- ── Navigation ───────────────────────────────────────────────────── -->
     @await Html.PartialAsync("_Nav")
@@ -64,19 +168,26 @@
     </main>
 
     <!-- ── Footer ───────────────────────────────────────────────────────── -->
-    <footer class="border-t border-slate-200/80 bg-white py-6 mt-auto">
-        <div class="mx-auto max-w-6xl px-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+    <footer class="border-t border-border dark:border-border-dark bg-surface dark:bg-surface-dark py-6 mt-auto">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-text-secondary dark:text-text-dark-secondary">
             <div class="flex items-center gap-2.5">
-                <img src="~/logo.jpg" alt="SplitWise" class="h-5 w-5 rounded-md object-cover border border-slate-200/80 shadow-xs" />
+                <img src="~/logo.jpg" alt="SplitWise" class="h-5 w-5 rounded-md object-cover border border-border dark:border-border-dark shadow-xs" />
                 <span>&copy; @DateTime.Now.Year SplitWise &mdash; Real-Time Shared Expense Tracker</span>
             </div>
-            @* <div class="flex items-center gap-4">
-                <a asp-controller="Home" asp-action="Index" class="hover:text-brand-600 transition-colors">Home</a>
-                <span class="text-slate-300">&bull;</span>
-                <a asp-controller="Home" asp-action="Privacy" class="hover:text-brand-600 transition-colors">Privacy Policy</a>
-                <span class="text-slate-300">&bull;</span>
-                <a asp-controller="Groups" asp-action="Index" class="hover:text-brand-600 transition-colors">My Groups</a>
-            </div> *@
+            <div class="flex items-center gap-4">
+                <a asp-controller="Home" asp-action="Index" class="hover:text-primary transition-colors">Home</a>
+                <span class="text-slate-300 dark:text-slate-600">&bull;</span>
+                <a asp-controller="Home" asp-action="Privacy" class="hover:text-primary transition-colors">Privacy</a>
+                <span class="text-slate-300 dark:text-slate-600">&bull;</span>
+                @if (!string.IsNullOrEmpty(Context.Session.GetString("UserId")))
+                {
+                    <a asp-controller="Groups" asp-action="Index" class="hover:text-primary transition-colors">My Groups</a>
+                }
+                else
+                {
+                    <a asp-controller="Auth" asp-action="Login" class="hover:text-primary transition-colors">Sign In</a>
+                }
+            </div>
         </div>
     </footer>
 
@@ -90,11 +201,62 @@
     <!-- Lucide Icons CDN -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
-        $(function () {
-            if (window.lucide) {
-                window.lucide.createIcons();
+        (function () {
+            function withSuppressedTransitions(fn) {
+                const style = document.createElement('style');
+                style.textContent = '*,*::before,*::after{transition:none !important}';
+                document.head.appendChild(style);
+                fn();
+                void document.body.offsetHeight;
+                requestAnimationFrame(function () {
+                    requestAnimationFrame(function () {
+                        style.remove();
+                    });
+                });
             }
-        });
+
+            function syncThemeUI() {
+                const isDark = document.documentElement.classList.contains('dark');
+                $('.theme-icon-sun').toggleClass('hidden', !isDark);
+                $('.theme-icon-moon').toggleClass('hidden', isDark);
+                $('.theme-toggle-btn').attr('aria-pressed', isDark ? 'true' : 'false')
+                    .attr('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+                $('.theme-label-text').text(isDark ? 'Light Mode' : 'Dark Mode');
+                $(document).trigger('themeChanged', [isDark]);
+            }
+
+            window.toggleTheme = function () {
+                withSuppressedTransitions(function () {
+                    const isDark = document.documentElement.classList.toggle('dark');
+                    try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) {}
+                    syncThemeUI();
+                });
+            };
+
+            if (window.matchMedia) {
+                const mql = window.matchMedia('(prefers-color-scheme: dark)');
+                const onMediaChange = function (e) {
+                    try {
+                        if (localStorage.getItem('theme')) return;
+                    } catch (err) {}
+                    withSuppressedTransitions(function () {
+                        document.documentElement.classList.toggle('dark', e.matches);
+                        syncThemeUI();
+                    });
+                };
+                if (mql.addEventListener) mql.addEventListener('change', onMediaChange);
+            }
+
+            $(function () {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+                syncThemeUI();
+                $(document).on('click', '.theme-toggle-btn', function () {
+                    window.toggleTheme();
+                });
+            });
+        })();
     </script>
     @await RenderSectionAsync("scripts", required: false)
 </body>

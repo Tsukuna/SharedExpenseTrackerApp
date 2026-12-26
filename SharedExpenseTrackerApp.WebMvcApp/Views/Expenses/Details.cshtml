@@ -15,312 +15,248 @@
     var remainingShares = nonPayerRecords.Where(r => string.Equals(r.Status, "Remaining", StringComparison.OrdinalIgnoreCase)).ToList();
     var settledShares   = nonPayerRecords.Where(r => string.Equals(r.Status, "Settled", StringComparison.OrdinalIgnoreCase)).ToList();
 
-    bool isAllSettled       = nonPayerRecords.Any() && !remainingShares.Any();
+    bool isAllSettled       = !remainingShares.Any();
     bool isPartiallySettled = remainingShares.Any() && settledShares.Any();
-    bool isUnsettled        = !isAllSettled && !isPartiallySettled;
 
     string statusBadgeClass = isAllSettled
-        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-        : (isPartiallySettled ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-amber-50 text-amber-700 border-amber-200");
-    string statusText = isAllSettled ? "Settled" : (isPartiallySettled ? "Partially Settled" : "Unsettled");
+        ? "bg-primary-50 dark:bg-primary-900/40 text-primary-800 dark:text-primary-light border-primary-200 dark:border-primary-800"
+        : (isPartiallySettled
+            ? "bg-secondary-50 dark:bg-secondary-900/40 text-secondary-700 dark:text-secondary-light border-secondary-200 dark:border-secondary-800"
+            : "bg-warning/10 text-warning-dark dark:text-warning-light border-warning/30");
+    string statusText = isAllSettled ? "SETTLED" : (isPartiallySettled ? "PARTIAL" : "UNSETTLED");
 
     bool amIPayer = exp.PaidByUserId == currentUserId;
     decimal treatedAmt = exp.TreatedAmount;
-    decimal remainingToSplit = Math.Max(0m, exp.Amount - treatedAmt);
+    decimal remainingToCollect = remainingShares.Sum(r => r.Amount);
+    decimal settledTotal = exp.Amount - remainingToCollect;
+    int settledPct = exp.Amount > 0 ? (int)Math.Round(settledTotal / exp.Amount * 100m) : 100;
+    int settledCount = exp.ShareRecords.Count(r => r.IsPaidFirst || string.Equals(r.Status, "Settled", StringComparison.OrdinalIgnoreCase));
+    string payerInitial = string.IsNullOrWhiteSpace(exp.PaidByUserName) ? "P" : exp.PaidByUserName.Trim()[0].ToString().ToUpper();
 }
 
-<div class="mx-auto max-w-3xl px-4 sm:px-6 py-8 sm:py-10 pb-28">
+<div class="max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-20 sm:pb-12 space-y-6">
 
-    <!-- Back to List (Optically balanced) -->
-    <a href="/Lists/Details/@exp.ExpenseListId"
-       class="inline-flex items-center gap-1.5 ps-1.5 pe-2.5 py-1 text-sm font-medium text-slate-500 hover:text-brand-600 rounded-lg hover:bg-brand-50/50 transition-[color,background-color] duration-150 ease-out mb-6">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-        Back to @listName
-    </a>
+    <!-- Minimalist Top Action Bar -->
+    <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <a href="/Lists/Details/@exp.ExpenseListId"
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-surface dark:bg-surface-dark border border-border dark:border-border-dark hover:border-primary text-xs font-semibold text-text dark:text-text-dark motion-safe:active:scale-[0.96] transition-[border-color,transform] duration-150 shrink-0">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                <span class="truncate max-w-[140px] sm:max-w-xs">@listName</span>
+            </a>
+            <span class="font-mono-tabular text-xs text-text-muted dark:text-text-dark-muted hidden sm:inline">EXPENSE // #@exp.Id.ToString("D4")</span>
+        </div>
 
-    <!-- Main Detail Card -->
-    <div class="rounded-3xl bg-white border border-slate-200/90 shadow-sm overflow-hidden">
+        @if (isCreatorOrPayer)
+        {
+            <div class="flex items-center gap-2 shrink-0">
+                @* <a href="/Expenses/Edit/@exp.Id"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-full bg-surface dark:bg-surface-dark border border-border dark:border-border-dark hover:border-primary text-xs font-semibold text-text dark:text-text-dark motion-safe:active:scale-[0.96] transition-[border-color,transform] duration-150">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                    <span>Edit</span>
+                </a> *@
+                <button type="button" onclick="deleteExpense()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-full bg-surface dark:bg-surface-dark border border-border dark:border-border-dark hover:border-rose-500 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-semibold text-text-secondary dark:text-text-dark-secondary motion-safe:active:scale-[0.96] transition-[border-color,color,transform] duration-150">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Delete</span>
+                </button>
+            </div>
+        }
+    </div>
 
-        <!-- Top colored strip -->
-        <div class="h-2 @(isAllSettled ? "bg-emerald-500" : (isPartiallySettled ? "bg-blue-500" : "bg-amber-500"))"></div>
+    <!-- Main Two-Column Receipt & Settlement Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-        <div class="p-6 sm:p-8 space-y-7">
+        <!-- LEFT COLUMN (5 cols): Physical Receipt Card -->
+        <section class="lg:col-span-5 bg-surface dark:bg-surface-dark rounded-2xl shadow-surface overflow-hidden">
+            <!-- Top Receipt Header -->
+            <div class="p-6 text-center bg-surface-2/40 dark:bg-surface-dark-2/30">
+                <div class="flex justify-center mb-3">
+                    @IconHelper.RenderCategoryIcon(exp.Category, exp.Name, "h-12 w-12", "h-5 w-5")
+                </div>
 
-            <!-- 1. Header: Icon, Title, Date, Amount, Status Badge -->
-            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-6 border-b border-slate-100">
-                <div class="flex items-start gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    @IconHelper.RenderCategoryIcon(exp.Category, exp.Name, "h-12 w-12 sm:h-14 sm:w-14", "h-6 w-6 sm:h-7 sm:w-7")
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-                            <h1 class="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight break-words">@exp.Name</h1>
-                            <span class="rounded-full border px-2.5 sm:px-3 py-0.5 sm:py-1 text-xs font-semibold @statusBadgeClass">
-                                @statusText
+                <span class="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-text-muted dark:text-text-dark-muted block">
+                    @(string.IsNullOrWhiteSpace(exp.Category) ? "GENERAL" : exp.Category.ToUpperInvariant()) &bull; @exp.CreatedAt.ToString("dd MMM yyyy").ToUpperInvariant()
+                </span>
+                <h1 class="text-2xl font-bold tracking-tight text-text dark:text-text-dark mt-1 break-words [text-wrap:balance]">@exp.Name</h1>
+
+                <!-- Big Receipt Total -->
+                <div class="mt-4 pt-4 border-t border-border dark:border-border-dark">
+                    <span class="text-[11px] font-medium text-text-muted dark:text-text-dark-muted block">TOTAL BILL AMOUNT</span>
+                    <div class="font-mono-tabular text-3xl sm:text-4xl font-bold tracking-tight text-text dark:text-text-dark mt-1">
+                        @exp.Amount.ToString("N0") <span class="text-sm font-medium text-text-muted">MMK</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Perforated Tear Line Divider -->
+            <div class="relative border-t border-dashed border-border dark:border-border-dark">
+                <span class="w-5 h-5 rounded-full bg-background dark:bg-background-dark border-r border-border dark:border-border-dark absolute -left-2.5 top-1/2 -translate-y-1/2"></span>
+                <span class="w-5 h-5 rounded-full bg-background dark:bg-background-dark border-l border-border dark:border-border-dark absolute -right-2.5 top-1/2 -translate-y-1/2"></span>
+            </div>
+
+            <!-- Receipt Metadata Ledger -->
+            <div class="p-6 space-y-3.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-text-secondary dark:text-text-dark-secondary">Paid upfront by</span>
+                    <span class="font-bold text-text dark:text-text-dark inline-flex items-center gap-1.5">
+                        <span class="w-5 h-5 rounded-full bg-primary-700 dark:bg-primary text-white text-[10px] font-bold flex items-center justify-center">@payerInitial</span>
+                        @exp.PaidByUserName @(amIPayer ? "(You)" : "")
+                    </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-text-secondary dark:text-text-dark-secondary">Split method</span>
+                    <span class="font-semibold text-text dark:text-text-dark">
+                        @(treatedAmt >= exp.Amount || (exp.ExcludePayerFromShare && treatedAmt == 0 && remainingToCollect == 0)
+                            ? "Payer Treat (100%)"
+                            : $"Equal ({exp.ShareRecords.Count} participant{(exp.ShareRecords.Count != 1 ? "s" : "")})")
+                    </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-text-secondary dark:text-text-dark-secondary">Status</span>
+                    <span class="font-mono-tabular font-bold px-2 py-0.5 rounded border @statusBadgeClass">
+                        @statusText
+                    </span>
+                </div>
+
+                <div class="pt-3.5 mt-3.5 border-t border-border dark:border-border-dark flex items-center justify-between gap-2">
+                    <span class="font-semibold text-text-secondary dark:text-text-dark-secondary">Remaining to collect</span>
+                    <span class="font-mono-tabular text-base font-bold @(isAllSettled ? "text-text-muted" : "text-primary-700 dark:text-primary-light")">
+                        @remainingToCollect.ToString("N0") MMK
+                    </span>
+                </div>
+
+                @if (treatedAmt > 0 || exp.ExcludePayerFromShare)
+                {
+                    <div class="pt-3 border-t border-border dark:border-border-dark text-xs text-secondary-700 dark:text-secondary-light bg-secondary-50/70 dark:bg-secondary-900/20 rounded-xl p-3">
+                        <span class="font-bold block mb-0.5">Treat Applied</span>
+                        @if (treatedAmt >= exp.Amount || (exp.ExcludePayerFromShare && treatedAmt == 0 && remainingToCollect == 0))
+                        {
+                            <span>@exp.PaidByUserName covered the entire bill (@exp.Amount.ToString("N0") MMK).</span>
+                        }
+                        else
+                        {
+                            <span>@exp.PaidByUserName treated @treatedAmt.ToString("N0") MMK; @Math.Max(0m, exp.Amount - treatedAmt).ToString("N0") MMK split.</span>
+                        }
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(exp.Description))
+                {
+                    <div class="pt-3 border-t border-border dark:border-border-dark">
+                        <span class="font-bold uppercase tracking-wider text-[10px] text-text-muted dark:text-text-dark-muted block mb-1">Notes</span>
+                        <p class="text-xs text-text-secondary dark:text-text-dark-secondary leading-relaxed whitespace-pre-line">@exp.Description</p>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <!-- RIGHT COLUMN (7 cols): Interactive Member Settlement Checklist -->
+        <section class="lg:col-span-7 bg-surface dark:bg-surface-dark rounded-2xl shadow-surface overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-border dark:border-border-dark flex items-center justify-between bg-surface-2/40 dark:bg-surface-dark-2/30">
+                <div>
+                    <h2 class="text-sm font-bold text-text dark:text-text-dark">Split Breakdown</h2>
+                    <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-0.5">
+                        @settledCount of @exp.ShareRecords.Count share@(exp.ShareRecords.Count != 1 ? "s" : "") settled
+                    </p>
+                </div>
+
+                <span class="font-mono-tabular text-xs font-bold px-2.5 py-1 rounded-full bg-surface dark:bg-surface-dark border border-border dark:border-border-dark text-text-secondary dark:text-text-dark-secondary">
+                    @exp.ShareRecords.Count member@(exp.ShareRecords.Count != 1 ? "s" : "")
+                </span>
+            </div>
+
+            @if (exp.ShareRecords.Count > 4)
+            {
+                <div class="px-5 py-3 bg-surface-2/30 dark:bg-surface-dark-2/20 border-b border-border dark:border-border-dark flex items-center justify-between gap-3">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input id="member-search-input" type="text" placeholder="Search members in split…" oninput="filterMembersInBrowser(this.value)"
+                               class="w-full rounded-xl border border-border dark:border-border-dark bg-surface dark:bg-surface-dark pl-8 pr-8 py-2 text-xs text-text dark:text-text-dark placeholder:text-text-muted outline-none focus:border-primary" />
+                        <button id="clear-member-search" type="button" onclick="clearMemberSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <span id="member-search-counter" class="font-mono-tabular text-xs text-text-muted whitespace-nowrap">@exp.ShareRecords.Count members</span>
+                </div>
+            }
+
+            <!-- Participant Rows -->
+            <div id="split-members-list" class="divide-y divide-border dark:divide-border-dark">
+                @foreach (var r in exp.ShareRecords)
+                {
+                    var isMe = r.UserId == currentUserId;
+                    var isPaid = r.IsPaidFirst;
+                    var isSettled = string.Equals(r.Status, "Settled", StringComparison.OrdinalIgnoreCase);
+                    var initial = string.IsNullOrWhiteSpace(r.UserFullName) ? "?" : r.UserFullName.Trim()[0].ToString().ToUpper();
+
+                    <div class="member-split-row px-5 sm:px-6 py-4 flex items-center justify-between gap-3 @(isPaid ? "bg-surface-2/40 dark:bg-surface-dark-2/20" : "bg-surface dark:bg-surface-dark") transition-colors"
+                         data-member-name="@(r.UserFullName?.ToLowerInvariant() ?? "")">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-9 h-9 rounded-full @(isPaid ? "bg-primary-700 dark:bg-primary text-white" : "bg-surface-2 dark:bg-surface-dark-2 border border-border dark:border-border-dark text-text dark:text-text-dark") text-xs font-bold flex items-center justify-center shrink-0">
+                                @initial
                             </span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-text dark:text-text-dark truncate">
+                                    @r.UserFullName @(isMe ? Html.Raw("<span class=\"text-xs font-medium text-text-muted\">(You)</span>") : Html.Raw(""))
+                                </p>
+                                <p class="font-mono-tabular text-xs mt-0.5 @(isSettled && !isPaid ? "line-through text-text-muted" : "text-text-secondary dark:text-text-dark-secondary")">
+                                    Share: <strong class="text-text dark:text-text-dark">@r.Amount.ToString("N0") MMK</strong>
+                                </p>
+                            </div>
                         </div>
-                        <div class="mt-1 flex items-center gap-2 flex-wrap text-xs sm:text-sm text-slate-500">
-                            <span>@exp.CreatedAt.ToString("d MMMM yyyy")</span>
-                            @if (!string.IsNullOrWhiteSpace(exp.Category))
+
+                        <div class="shrink-0">
+                            @if (isPaid)
                             {
-                                <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                                    @IconHelper.ChipIcon(exp.Category, "h-3.5 w-3.5 text-slate-500")
-                                    <span>@exp.Category</span>
+                                <span class="font-mono-tabular text-[11px] font-semibold px-2.5 py-1 rounded-full bg-surface-2 dark:bg-surface-dark-2 border border-border dark:border-border-dark text-text-secondary dark:text-text-dark-secondary">
+                                    Payer &bull; Covered
+                                </span>
+                            }
+                            else if (isSettled)
+                            {
+                                <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary-50 dark:bg-primary-900/40 border border-primary-200 dark:border-primary-800 text-primary-800 dark:text-primary-light text-xs font-semibold">
+                                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                    <span>Settled</span>
+                                </span>
+                            }
+                            else if (amIPayer)
+                            {
+                                <button type="button"
+                                        class="settle-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] rounded-full bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 motion-safe:enabled:active:scale-[0.96] disabled:opacity-60 text-white text-xs font-semibold transition-[background-color,transform] duration-150"
+                                        data-record-id="@r.Id"
+                                        onclick="settleIndividualShare(this)">
+                                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                    <span>Confirm Settled</span>
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-warning/10 border border-warning/30 text-warning-dark dark:text-warning-light text-xs font-semibold">
+                                    Unsettled
                                 </span>
                             }
                         </div>
                     </div>
-                </div>
-
-                <div class="flex items-baseline justify-between sm:block text-left sm:text-right pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                    <span class="text-xs text-slate-400 font-semibold sm:hidden">Total Bill:</span>
-                    <span class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight tabular-nums whitespace-nowrap">
-                        @exp.Amount.ToString("N0") <span class="text-sm font-semibold text-slate-400">MMK</span>
-                    </span>
-                    <p class="hidden sm:block text-xs text-slate-400 font-medium">Total Bill</p>
-                </div>
+                }
             </div>
 
-            <!-- 2. Paid By Section -->
-            <div class="rounded-2xl bg-slate-50/70 border border-slate-200/80 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div class="flex items-center gap-3 sm:gap-3.5">
-                    <div class="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white font-bold text-sm sm:text-base shadow-sm">
-                        @(string.IsNullOrWhiteSpace(exp.PaidByUserName) ? "P" : exp.PaidByUserName.Trim()[0].ToString().ToUpper())
-                    </div>
-                    <div>
-                        <div class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">Paid by</div>
-                        <div class="text-sm sm:text-base font-bold text-slate-900">
-                            @exp.PaidByUserName @(amIPayer ? "(you)" : "")
-                        </div>
-                    </div>
-                </div>
-                <div class="flex items-baseline justify-between sm:block text-left sm:text-right pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/60">
-                    <span class="text-xs text-slate-400 font-semibold sm:hidden">Upfront:</span>
-                    <div>
-                        <span class="text-base sm:text-lg font-bold text-slate-800 tabular-nums whitespace-nowrap">@exp.Amount.ToString("N0") MMK</span>
-                        @* <p class="text-[11px] sm:text-xs text-emerald-600 font-semibold">Paid upfront in full</p> *@
-                    </div>
-                </div>
+            <div id="member-search-empty" class="hidden py-8 px-4 text-center text-xs text-text-muted">
+                No matching members found.
             </div>
 
-            <!-- 3. Treat Information (Conditional) -->
-            @if (treatedAmt > 0 || exp.ExcludePayerFromShare)
-            {
-                <div class="rounded-2xl bg-indigo-50/70 border border-indigo-200/80 p-5">
-                    <div class="flex items-center gap-2 text-indigo-900 font-bold text-sm mb-1">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-                        </svg>
-                        <span>Treat Information</span>
-                    </div>
-                    <p class="text-sm text-indigo-800">
-                        @if (treatedAmt >= exp.Amount || exp.ExcludePayerFromShare && treatedAmt == 0)
-                        {
-                            <span><strong>@exp.PaidByUserName</strong> treated the entire bill (@exp.Amount.ToString("N0") MMK). No one owes anything!</span>
-                        }
-                        else
-                        {
-                            <span><strong>@exp.PaidByUserName</strong> treated <strong>@treatedAmt.ToString("N0") MMK</strong>. The remaining <strong>@remainingToSplit.ToString("N0") MMK</strong> is split among the @nonPayerRecords.Count participant@(nonPayerRecords.Count > 1 ? "s" : "").</span>
-                        }
-                    </p>
-                </div>
-            }
-
-            <!-- 4. Split Breakdown (Accordion Design with Reactive Browser Search) -->
-            <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-xs">
-                <!-- Accordion Header -->
-                <button type="button" onclick="toggleSplitAccordion()" id="split-accordion-toggle"
-                        class="w-full flex items-center justify-between p-4 sm:p-5 text-left bg-slate-50/60 hover:bg-slate-50 transition-[background-color] duration-150 ease-out select-none"
-                        aria-expanded="false">
-                    <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-                        <h2 class="text-base font-bold text-slate-900 tracking-tight">Split Breakdown</h2>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200/80 text-slate-700 tabular-nums">
-                            @exp.ShareRecords.Count members
-                        </span>
-                        @if (isAllSettled)
-                        {
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                All Settled
-                            </span>
-                        }
-                        else if (settledShares.Any())
-                        {
-                            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                @settledShares.Count/@nonPayerRecords.Count Settled
-                            </span>
-                        }
-                    </div>
-
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-xs text-slate-400 font-medium hidden sm:inline" id="accordion-hint">Click to expand</span>
-                        <svg id="split-accordion-chevron" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400 transition-transform duration-200 ease-out transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </div>
-                </button>
-
-                <!-- Accordion Content (Collapsed by default on view) -->
-                <div id="split-accordion-content" class="hidden transition-[max-height,opacity] duration-200 ease-out">
-                    <!-- Real-Time Reactive Browser Search Bar -->
-                    <div class="p-3 sm:p-4 bg-slate-50/80 border-t border-b border-slate-100 flex items-center justify-between gap-3">
-                        <div class="relative flex-1">
-                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                </svg>
-                            </div>
-                            <input id="member-search-input" type="text" placeholder="Search members in split…" oninput="filterMembersInBrowser(this.value)"
-                                   class="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-8 py-2 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-[border-color,background-color,box-shadow] duration-150 ease-out shadow-xs" />
-                            <button id="clear-member-search" type="button" onclick="clearMemberSearch()"
-                                    class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 transition-colors">
-                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
-                        <span id="member-search-counter" class="text-xs text-slate-500 font-medium whitespace-nowrap tabular-nums">
-                            @exp.ShareRecords.Count members
-                        </span>
-                    </div>
-
-                    <!-- Members List -->
-                    <div id="split-members-list" class="divide-y divide-slate-100">
-                        @foreach (var r in exp.ShareRecords)
-                        {
-                            var isMe = r.UserId == currentUserId;
-                            var isPaid = r.IsPaidFirst;
-                            var isSettled = string.Equals(r.Status, "Settled", StringComparison.OrdinalIgnoreCase);
-                            var isRemaining = string.Equals(r.Status, "Remaining", StringComparison.OrdinalIgnoreCase);
-
-                            <div class="member-split-row p-3.5 sm:p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 @(isMe ? "bg-brand-50/30" : "bg-white") hover:bg-slate-50/60 transition-[background-color] duration-150 ease-out"
-                                 data-member-name="@(r.UserFullName?.ToLowerInvariant() ?? "")">
-                                <!-- Member Info -->
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <div class="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold border border-slate-200/80">
-                                        @(string.IsNullOrWhiteSpace(r.UserFullName) ? "?" : r.UserFullName.Trim()[0].ToString().ToUpper())
-                                    </div>
-                                    <div class="min-w-0">
-                                        <div class="text-sm font-bold text-slate-900 truncate">
-                                            @r.UserFullName @(isMe ? "(you)" : "")
-                                        </div>
-                                        @* <div class="text-xs text-slate-400">
-                                            @if (isPaid)
-                                            {
-                                                <span class="text-slate-500 font-medium">Original Payer</span>
-                                            }
-                                            else if (isSettled && r.SettledAt.HasValue)
-                                            {
-                                                <span class="text-slate-500">Settled on @r.SettledAt.Value.ToString("MMM d, yyyy")</span>
-                                            }
-                                            else if (isRemaining)
-                                            {
-                                                <span class="text-amber-600 font-medium">Payment Pending</span>
-                                            }
-                                        </div> *@
-                                    </div>
-                                </div>
-
-                                <!-- Amount & Actions (Mobile responsive: button sits right near Unsettled badge, compact size) -->
-                                <div class="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                                    <!-- Amount with tabular-nums and whitespace-nowrap so it NEVER wraps into 2 lines -->
-                                    <span class="text-sm sm:text-base font-bold tabular-nums whitespace-nowrap text-slate-900">
-                                        @r.Amount.ToString("N0") MMK
-                                    </span>
-
-                                    <!-- Status Badge & Action Button aligned together -->
-                                    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                                        @if (isPaid)
-                                        {
-                                            <span class="rounded-full bg-indigo-50 border border-indigo-200 px-2 sm:px-2.5 py-0.5 text-[11px] sm:text-xs font-semibold text-indigo-700 whitespace-nowrap">
-                                                Paid
-                                            </span>
-                                        }
-                                        else if (isSettled)
-                                        {
-                                            <span class="rounded-full bg-emerald-50 border border-emerald-200 px-2 sm:px-2.5 py-0.5 text-[11px] sm:text-xs font-semibold text-emerald-700 whitespace-nowrap">
-                                                Settled
-                                            </span>
-                                        }
-                                        else
-                                        {
-                                            <span class="rounded-full bg-amber-50 border border-amber-200 px-2 sm:px-2.5 py-0.5 text-[11px] sm:text-xs font-semibold text-amber-700 whitespace-nowrap">
-                                                Unsettled
-                                            </span>
-                                            @if (amIPayer)
-                                            {
-                                                <button type="button"
-                                                        class="settle-btn inline-flex items-center justify-center gap-1 rounded-lg sm:rounded-xl bg-emerald-600 px-2 sm:px-2.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 motion-safe:enabled:active:scale-[0.96] disabled:opacity-60 transition-[background-color,transform,box-shadow] duration-150 ease-out whitespace-nowrap shrink-0"
-                                                        data-record-id="@r.Id"
-                                                        onclick="settleIndividualShare(this)"
-                                                        title="Confirm @r.UserFullName settled">
-                                                    @IconHelper.Check("h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0")
-                                                    <span>Confirm Settled</span>
-                                                </button>
-                                            }
-                                        }
-                                    </div>
-                                </div>
-                            </div>
-                        }
-                    </div>
-
-                    <!-- Empty Search State -->
-                    <div id="member-search-empty" class="hidden py-8 px-4 text-center">
-                        <div class="flex h-10 w-10 mx-auto items-center justify-center rounded-full bg-slate-100 text-slate-400 mb-2">
-                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                        </div>
-                        <p class="text-xs font-semibold text-slate-700">No member found</p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Try searching with a different name</p>
-                    </div>
-                </div>
+            <!-- Bottom Verification Bar -->
+            <div class="px-5 sm:px-6 py-3.5 bg-surface-2/40 dark:bg-surface-dark-2/30 border-t border-border dark:border-border-dark flex items-center justify-between text-[11px] text-text-secondary dark:text-text-dark-secondary">
+                <span class="inline-flex items-center gap-1.5">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-primary-700 dark:text-primary-light"></i>
+                    <span>Shares match @exp.Amount.ToString("N0") MMK exact total</span>
+                </span>
+                <span class="font-mono-tabular font-bold text-text dark:text-text-dark">@settledPct%</span>
             </div>
+        </section>
 
-            <!-- 5. Notes / Receipt Details -->
-            @if (!string.IsNullOrWhiteSpace(exp.Description))
-            {
-                <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 sm:p-5">
-                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Notes</div>
-                    <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">@exp.Description</p>
-                </div>
-            }
-
-        </div>
-    </div>
-</div>
-
-<!-- ── Fixed Bottom Action Bar (Back | Edit | Delete) ──────────────────────── -->
-<div class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 p-3 sm:p-4 shadow-lg">
-    <div class="mx-auto max-w-3xl flex items-center justify-between gap-2.5 sm:gap-3">
-        <a href="/Lists/Details/@exp.ExpenseListId"
-           class="inline-flex items-center justify-center gap-1.5 ps-3 pe-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 motion-safe:active:scale-[0.96] transition-[color,background-color,border-color,transform] duration-150 ease-out">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-            <span>Back</span>
-        </a>
-
-        <div class="flex items-center gap-2 sm:gap-2.5">
-            @if (isCreatorOrPayer)
-            {
-                <!-- Edit Button -->
-                <a href="/Expenses/Edit/@exp.Id"
-                   class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 motion-safe:active:scale-[0.96] transition-[color,background-color,border-color,transform] duration-150 ease-out shadow-xs">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                    <span>Edit</span>
-                </a>
-
-                <!-- Delete Button -->
-                <button type="button" onclick="deleteExpense()"
-                        class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-100 hover:border-rose-300 motion-safe:active:scale-[0.96] transition-[color,background-color,border-color,transform] duration-150 ease-out shadow-xs">
-                    @IconHelper.Trash("h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0")
-                    <span>Delete</span>
-                </button>
-            }
-        </div>
     </div>
 </div>
 
@@ -330,17 +266,6 @@
     const LIST_ID    = @exp.ExpenseListId;
     const GROUP_ID   = @groupId;
 
-    // ── Accordion Toggle ─────────────────────────────────────────────────────
-    let isAccordionOpen = false;
-    function toggleSplitAccordion() {
-        isAccordionOpen = !isAccordionOpen;
-        $('#split-accordion-content').toggleClass('hidden', !isAccordionOpen);
-        $('#split-accordion-chevron').toggleClass('rotate-180', isAccordionOpen);
-        $('#split-accordion-toggle').attr('aria-expanded', isAccordionOpen ? 'true' : 'false');
-        $('#accordion-hint').text(isAccordionOpen ? 'Click to collapse' : 'Click to expand');
-    }
-
-    // ── Real-Time Reactive Browser Search ────────────────────────────────────
     function filterMembersInBrowser(query) {
         const q = (query || '').toLowerCase().trim();
         const $rows = $('.member-split-row');
@@ -363,38 +288,28 @@
         filterMembersInBrowser('');
     }
 
-    // ── Settle Individual Share ──────────────────────────────────────────────
     async function settleIndividualShare(btn) {
         const $btn = $(btn);
-        const recordId = parseInt($btn.attr('data-record-id'));
-        $btn.prop('disabled', true);
-        const originalContent = $btn.html();
-        $btn.html(`
-            <svg class="animate-spin h-3 w-3 shrink-0 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-            </svg>
-            <span>Settling…</span>
-        `);
-
+        const recordId = parseInt($btn.attr('data-record-id'), 10);
+        const originalHtml = $btn.html();
+        $btn.prop('disabled', true).text('Settling…');
         try {
             await api.settleShare(recordId, LIST_ID, GROUP_ID);
             showToast('Share marked as settled!', 'success');
-            setTimeout(() => window.location.reload(), 500);
-        } catch(e) {
+            setTimeout(() => window.location.reload(), 400);
+        } catch (e) {
             showToast(e.response?.data?.message ?? 'Failed to settle share.', 'error');
-            $btn.prop('disabled', false).html(originalContent);
+            $btn.prop('disabled', false).html(originalHtml);
         }
     }
 
-    // ── Delete Expense ───────────────────────────────────────────────────────
     async function deleteExpense() {
         if (!confirm('Are you sure you want to delete this expense? This action cannot be undone.')) return;
         try {
             await api.deleteExpense(EXPENSE_ID, LIST_ID, GROUP_ID);
             showToast('Expense deleted successfully.', 'success');
-            setTimeout(() => { window.location.href = `/Lists/Details/${LIST_ID}`; }, 600);
-        } catch(e) {
+            setTimeout(() => { window.location.href = `/Lists/Details/${LIST_ID}`; }, 500);
+        } catch (e) {
             showToast(e.response?.data?.message ?? 'Failed to delete expense.', 'error');
         }
     }

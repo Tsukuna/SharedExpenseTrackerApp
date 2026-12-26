@@ -16,11 +16,14 @@ namespace SharedExpenseTrackerApp.WebMvcApp.Controllers
 
         public IActionResult Index()
         {
-            // Redirect based on session state
-            if (HttpContext.Session.IsAuthenticated())
-                return RedirectToAction("Index", "Groups");
+            ViewData["FullName"] = HttpContext.Session.GetFullName();
+            return View();
+        }
 
-            return RedirectToAction("Login", "Auth");
+        public IActionResult Privacy()
+        {
+            ViewData["FullName"] = HttpContext.Session.GetFullName();
+            return View();
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

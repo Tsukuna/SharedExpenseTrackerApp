@@ -9,11 +9,11 @@
   }
 
   body {
-    @apply bg-slate-50 text-slate-800 antialiased font-sans selection:bg-brand-500 selection:text-white;
+    @apply bg-background text-text dark:bg-background-dark dark:text-text-dark antialiased font-sans selection:bg-primary selection:text-white;
   }
 
   *:focus-visible {
-    outline: 2px solid #6366f1;
+    outline: 2px solid #00BFA5;
     outline-offset: 2px;
   }
 }
@@ -27,13 +27,24 @@
     border: 1px solid rgba(226, 232, 240, 0.8);
   }
 
+  .dark .glass-card {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(71, 85, 105, 0.65);
+  }
+
   /* Interactive Card Hover */
   .card-hover {
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
   }
-  .card-hover:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 24px -6px rgba(99, 102, 241, 0.12), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  @media (hover: hover) {
+    .card-hover:hover {
+      border-color: rgba(0, 191, 165, 0.35);
+      box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+    }
+    .dark .card-hover:hover {
+      border-color: rgba(100, 255, 218, 0.28);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
   }
 
   /* Badge styling */
@@ -43,16 +54,16 @@
 
   /* Button presets */
   .btn-brand {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm dark:shadow-none hover:bg-primary-dark enabled:active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 dark:focus:ring-offset-background-dark transition-[background-color,transform,opacity] duration-150 ease-out disabled:opacity-60 disabled:cursor-not-allowed;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-slate-300 focus:ring-offset-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-border dark:border-border-dark bg-surface dark:bg-surface-dark px-4 py-2.5 text-sm font-semibold text-text dark:text-text-dark shadow-sm hover:bg-surface-2 dark:hover:bg-surface-dark-2 enabled:active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-slate-300 dark:focus:ring-slate-600 focus:ring-offset-2 dark:focus:ring-offset-background-dark transition-[background-color,border-color,color,transform] duration-150 ease-out disabled:opacity-60 disabled:cursor-not-allowed;
   }
 
   /* Input fields */
   .form-input-brand {
-    @apply w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 transition-all;
+    @apply w-full rounded-xl border border-border dark:border-border-dark bg-surface-2/60 dark:bg-surface-dark-2/60 px-4 py-2.5 text-sm text-text dark:text-text-dark placeholder-text-muted dark:placeholder-text-dark-muted focus:border-primary focus:bg-surface dark:focus:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-primary/20 transition-[border-color,background-color,box-shadow] duration-150;
   }
 }
 
@@ -69,6 +80,11 @@
   border-radius: 0.5rem;
 }
 
+.dark .skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 800px 100%;
+}
+
 /* Toast container animations */
 #toast-container > div {
   transition: opacity 0.3s ease, transform 0.3s ease;
@@ -77,6 +93,9 @@
 /* Table row highlight for paid expenses */
 tr.paid-row {
   background-color: #f8fafc;
+}
+.dark tr.paid-row {
+  background-color: #1e293b;
 }
 
 /* Custom scrollbar for webkit */
@@ -91,7 +110,9 @@ tr.paid-row {
   background: #cbd5e1;
   border-radius: 4px;
 }
+.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
-

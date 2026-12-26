@@ -14,11 +14,11 @@
         Back to group
     </a>
 
-    <div class="rounded-3xl bg-white border border-slate-200/80 shadow-xl shadow-slate-200/50 overflow-hidden">
-        <div class="h-2 bg-gradient-to-r @(isFirst ? "from-amber-500 via-orange-500 to-brand-500" : "from-brand-600 via-indigo-500 to-violet-500")"></div>
+    <div class="rounded-3xl bg-white border border-slate-200/80 shadow-soft overflow-hidden">
+        <div class="h-2 bg-gradient-to-r @(isFirst ? "from-amber-500 via-orange-500 to-brand-500" : "from-brand-600 via-secondary-500 to-secondary-600")"></div>
         <div class="px-8 py-9 sm:px-10">
             <div class="mb-7">
-                <div class="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl @(isFirst ? "bg-amber-50 text-amber-600 ring-8 ring-amber-50/50" : "bg-brand-50 text-brand-600 ring-8 ring-brand-50/50") shadow-sm">
+                <div class="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl @(isFirst ? "bg-amber-50 text-amber-600 ring-4 ring-amber-50/50" : "bg-brand-50 text-brand-600 ring-4 ring-brand-50/50")">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                     </svg>
@@ -44,7 +44,7 @@
                 </div>
 
                 <button id="create-list-btn"
-                        class="w-full rounded-xl bg-brand-600 py-3 text-sm font-semibold text-white shadow-md shadow-brand-500/20 hover:bg-brand-700 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed transition-all mt-3">
+                        class="w-full rounded-xl bg-brand-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 motion-safe:enabled:active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed transition-[background-color,transform] duration-150 ease-out mt-3">
                     Create list
                 </button>
             </div>

@@ -1,141 +1,638 @@
 @{
-    ViewData["Title"] = "Smart Shared Expense Tracker";
+    ViewData["Title"] = "Shared Expenses Without the Spreadsheet Math";
     var isAuth = !string.IsNullOrEmpty(Context.Session.GetString("UserId"));
 }
 
-<div class="relative overflow-hidden pt-12 pb-24 lg:pt-20">
-    <!-- Background glow decoration -->
-    <div class="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-gradient-to-tr from-brand-300/30 to-indigo-200/30 blur-3xl -z-10 rounded-full"></div>
+<div class="pb-20 md:pb-0">
 
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <!-- Hero Section -->
-        <div class="text-center max-w-3xl mx-auto mb-16">
-            <div class="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl overflow-hidden border border-slate-200/80 bg-white shadow-xl shadow-brand-500/10 ring-8 ring-brand-50/60">
-                <img src="~/logo.jpg" alt="SplitWise" class="h-full w-full object-cover" />
-            </div>
+    <!-- ── Hero Section ────────────────────────────────────────────────────── -->
+    <section class="ledger-grid border-b border-border dark:border-border-dark pt-8 pb-12 sm:pt-14 sm:pb-20">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
 
-            <div class="inline-flex items-center gap-2 rounded-full bg-brand-50 border border-brand-200/80 px-4 py-1.5 text-xs font-semibold text-brand-700 mb-6 shadow-sm">
-                <span class="flex h-2 w-2 rounded-full bg-brand-600 animate-pulse"></span>
-                Real-Time Expense Tracking &amp; Settlement
-            </div>
+                <!-- Left Column: Direct Value Prop (5 cols on desktop) -->
+                <div class="lg:col-span-5 lg:pt-4 space-y-5">
+                    <div class="hero-stagger hero-stagger-1 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-surface dark:bg-surface-dark shadow-surface text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
+                        <span class="w-2 h-2 rounded-full bg-primary shrink-0"></span>
+                        <span>Group Expense Ledger &bull; Zero-Friction Codes</span>
+                    </div>
 
-            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
-                Split expenses with ease, <br />
-                <span class="bg-gradient-to-r from-brand-600 via-indigo-600 to-violet-600 bg-clip-text text-transparent">settle debts in seconds.</span>
-            </h1>
+                    <h1 class="hero-stagger hero-stagger-2 text-3xl sm:text-4xl lg:text-[44px] font-extrabold tracking-tight text-text dark:text-text-dark leading-[1.12] [text-wrap:balance]">
+                        Shared bills settled to the exact kyat.
+                    </h1>
 
-            <p class="mt-6 text-lg sm:text-xl text-slate-600 leading-relaxed font-normal">
-                Never lose track of shared bills with roommates, trips with friends, or household costs. Track every penny and settle balances with live real-time updates.
-            </p>
+                    <p class="hero-stagger hero-stagger-3 text-sm sm:text-base text-text-secondary dark:text-text-dark-secondary leading-relaxed [text-wrap:pretty]">
+                        Spin up a trip or apartment ledger, share an 8-character code, log shared costs or payer treats, and mark individual repayments as they arrive.
+                    </p>
 
-            <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
-                @if (isAuth)
-                {
-                    <a asp-controller="Groups" asp-action="Index"
-                       class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-brand-500/25 hover:bg-brand-700 hover:shadow-brand-500/35 active:scale-95 transition-all">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                        </svg>
-                        Go to My Groups
-                    </a>
-                }
-                else
-                {
-                    <a asp-controller="Auth" asp-action="Register"
-                       class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-brand-500/25 hover:bg-brand-700 hover:shadow-brand-500/35 active:scale-95 transition-all">
-                        Get Started Free
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                        </svg>
-                    </a>
-                    <a asp-controller="Auth" asp-action="Login"
-                       class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-base font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all shadow-sm">
-                        Sign In
-                    </a>
-                }
+                    <!-- Desktop & Tablet Primary Actions -->
+                    <div class="hero-stagger hero-stagger-4 hidden sm:flex flex-wrap items-center gap-3 pt-1">
+                        @if (isAuth)
+                        {
+                            <a asp-controller="Groups" asp-action="Index"
+                               class="inline-flex items-center justify-center gap-2 pl-5 pr-4 py-3 min-h-[44px] rounded-xl bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 motion-safe:active:scale-[0.96] text-white text-sm font-semibold transition-[background-color,transform] duration-150 ease-out">
+                                <span>Go to My Groups</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </a>
+                        }
+                        else
+                        {
+                            <a href="#start-group"
+                               class="inline-flex items-center justify-center gap-2 pl-5 pr-4 py-3 min-h-[44px] rounded-xl bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 motion-safe:active:scale-[0.96] text-white text-sm font-semibold transition-[background-color,transform] duration-150 ease-out">
+                                <span>Start a Group List</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </a>
+                        }
+                        <button type="button"
+                                class="js-open-join inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[44px] rounded-xl bg-surface dark:bg-surface-dark shadow-surface hover:bg-surface-2 dark:hover:bg-surface-dark-2 motion-safe:active:scale-[0.96] text-text dark:text-text-dark text-sm font-semibold transition-[background-color,transform] duration-150 ease-out">
+                            <i data-lucide="hash" class="w-4 h-4 text-secondary"></i>
+                            <span>Enter Share Code</span>
+                        </button>
+                    </div>
+
+                    <!-- Concrete Spec Strip -->
+                    <dl class="hero-stagger hero-stagger-4 grid grid-cols-3 gap-3 pt-4 border-t border-border dark:border-border-dark">
+                        <div>
+                            <dt class="text-[11px] font-medium text-text-muted dark:text-text-dark-muted">Onboarding</dt>
+                            <dd class="text-xs sm:text-sm font-bold text-text dark:text-text-dark mt-0.5">8-Char Code</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[11px] font-medium text-text-muted dark:text-text-dark-muted">Repayments</dt>
+                            <dd class="text-xs sm:text-sm font-bold text-text dark:text-text-dark mt-0.5">Per-Member</dd>
+                        </div>
+                        <div>
+                            <dt class="text-[11px] font-medium text-text-muted dark:text-text-dark-muted">Treat Mode</dt>
+                            <dd class="text-xs sm:text-sm font-bold text-text dark:text-text-dark mt-0.5">1-Tap 0 MMK</dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <!-- Right Column: Interactive Live Split Sandbox (7 cols on desktop) -->
+                <div class="lg:col-span-7">
+                    <div class="bg-surface dark:bg-surface-dark rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-surface">
+                        <!-- Top Ledger Bar -->
+                        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border dark:border-border-dark">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-bold text-sm sm:text-base text-text dark:text-text-dark">ခရီးထွက်ခြင်း &bull; Bagan Weekend</span>
+                                    <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-md bg-primary-50 dark:bg-primary-900/40 text-primary-800 dark:text-primary-light border border-primary-200 dark:border-primary-800">Interactive</span>
+                                </div>
+                                <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-0.5">Edit the bill or tap members to test live equal splits</p>
+                            </div>
+                            <button type="button" id="copy-demo-code"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] rounded-xl bg-surface-2 dark:bg-surface-dark-2 hover:bg-primary-50 dark:hover:bg-primary-900/30 text-text dark:text-text-dark font-mono-tabular text-xs font-bold motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out"
+                                    title="Copy demo code">
+                                <span>TKHI4MD4</span>
+                                <span class="relative w-3.5 h-3.5 inline-flex items-center justify-center">
+                                    <span id="copy-icon-default" class="inline-flex items-center justify-center transition-[opacity,filter,transform] duration-300 ease-[cubic-bezier(0.2,0,0,1)] scale-100 opacity-100 blur-0">
+                                        <i data-lucide="copy" class="w-3.5 h-3.5 text-text-secondary dark:text-text-dark-secondary"></i>
+                                    </span>
+                                    <span id="copy-icon-done" class="absolute inset-0 inline-flex items-center justify-center transition-[opacity,filter,transform] duration-300 ease-[cubic-bezier(0.2,0,0,1)] scale-[0.25] opacity-0 blur-[4px]">
+                                        <i data-lucide="check" class="w-3.5 h-3.5 text-primary-700 dark:text-primary-light"></i>
+                                    </span>
+                                </span>
+                            </button>
+                        </div>
+
+                        <!-- Amount Input & Payer Treat Toggle -->
+                        <div class="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-7 bg-background dark:bg-background-dark border border-border dark:border-border-dark focus-within:border-primary dark:focus-within:border-primary focus-within:bg-surface dark:focus-within:bg-surface-dark rounded-xl p-3.5 transition-[border-color,background-color] duration-150 ease-out">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="demo-amount" class="text-[10px] font-bold uppercase tracking-wider text-text-secondary dark:text-text-dark-secondary">Dinner Bill Amount</label>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" data-preset="15000" class="js-preset relative px-2 py-1 rounded-lg bg-surface dark:bg-surface-dark border border-border dark:border-border-dark hover:border-primary text-[11px] font-mono-tabular font-semibold text-text-secondary dark:text-text-dark-secondary hover:text-primary-700 dark:hover:text-primary-light motion-safe:active:scale-[0.96] transition-[border-color,color,transform] duration-150 after:absolute after:inset-[-4px]">15k</button>
+                                        <button type="button" data-preset="30000" class="js-preset relative px-2 py-1 rounded-lg bg-primary-50 dark:bg-primary-900/40 border border-primary text-[11px] font-mono-tabular font-bold text-primary-800 dark:text-primary-light motion-safe:active:scale-[0.96] transition-[border-color,color,transform] duration-150 after:absolute after:inset-[-4px]">30k</button>
+                                        <button type="button" data-preset="75000" class="js-preset relative px-2 py-1 rounded-lg bg-surface dark:bg-surface-dark border border-border dark:border-border-dark hover:border-primary text-[11px] font-mono-tabular font-semibold text-text-secondary dark:text-text-dark-secondary hover:text-primary-700 dark:hover:text-primary-light motion-safe:active:scale-[0.96] transition-[border-color,color,transform] duration-150 after:absolute after:inset-[-4px]">75k</button>
+                                    </div>
+                                </div>
+                                <div class="flex items-baseline justify-between mt-2">
+                                    <input type="text" inputmode="numeric" id="demo-amount" value="30,000"
+                                           class="w-full bg-transparent text-2xl font-extrabold text-text dark:text-text-dark font-mono-tabular outline-none" />
+                                    <span class="text-xs font-bold text-text-muted dark:text-text-dark-muted ml-2">MMK</span>
+                                </div>
+                            </div>
+
+                            <label for="demo-treat"
+                                   class="sm:col-span-5 flex flex-col justify-between p-3.5 min-h-[44px] rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark hover:bg-surface-2 dark:hover:bg-surface-dark-2 cursor-pointer transition-[background-color,border-color] duration-150 ease-out select-none">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-text dark:text-text-dark">Payer Treat</span>
+                                    <input type="checkbox" id="demo-treat" class="w-4 h-4 rounded border-border dark:border-border-dark text-primary focus:ring-primary" />
+                                </div>
+                                <p class="text-[11px] text-text-secondary dark:text-text-dark-secondary leading-snug mt-1.5 [text-wrap:pretty]">
+                                    Logs spend in trip total while setting member debts to <span class="font-semibold text-text dark:text-text-dark">0 MMK</span>.
+                                </p>
+                            </label>
+                        </div>
+
+                        <!-- Member Split Rows -->
+                        <div class="mt-4">
+                            <div class="flex items-center justify-between text-[11px] font-semibold text-text-secondary dark:text-text-dark-secondary mb-2 px-1">
+                                <span>Participants (tap to include/exclude)</span>
+                                <span>Owed Share</span>
+                            </div>
+                            <div id="demo-members-list" class="space-y-2">
+                                <!-- Populated by jQuery -->
+                            </div>
+                        </div>
+
+                        <!-- Live Calculation Footer -->
+                        <div class="mt-4 pt-3.5 border-t border-border dark:border-border-dark flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <span id="demo-status" class="text-xs font-medium text-text-secondary dark:text-text-dark-secondary">Split equally across 2 members</span>
+                            <span id="demo-net-pill" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-primary-50 dark:bg-primary-900/40 text-primary-800 dark:text-primary-light border border-primary-200 dark:border-primary-800 font-mono-tabular text-xs font-bold">
+                                You lent +30,000 MMK
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </div>
+    </section>
 
-        <!-- App Preview Highlight -->
-        <div class="relative mx-auto max-w-4xl rounded-2xl bg-white border border-slate-200/80 shadow-2xl shadow-slate-300/40 p-6 sm:p-8 mb-20 overflow-hidden">
-            <div class="flex items-center justify-between pb-6 border-b border-slate-100">
-                <div class="flex items-center gap-3">
-                    <div class="flex h-10 w-10 items-center justify-center rounded-xl overflow-hidden border border-slate-200/80 bg-white shadow-xs">
-                        <img src="~/logo.jpg" alt="SplitWise" class="h-full w-full object-cover" />
+    <!-- ── 3-Step Workflow ─────────────────────────────────────────────────── -->
+    <section id="workflow" class="py-12 sm:py-16 border-b border-border dark:border-border-dark bg-surface dark:bg-surface-dark">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 sm:mb-10">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-light">Workflow</span>
+                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-text dark:text-text-dark mt-1 [text-wrap:balance]">
+                        Three steps from receipt to zero balance
+                    </h2>
+                </div>
+                <p class="text-xs sm:text-sm text-text-secondary dark:text-text-dark-secondary max-w-md [text-wrap:pretty]">
+                    Designed for fast entry on mobile data during trips, shared apartments, and group dinners.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+                <div class="p-5 sm:p-6 rounded-2xl bg-background dark:bg-background-dark border border-border dark:border-border-dark">
+                    <div class="flex items-center gap-3 mb-3">
+                        <span class="w-8 h-8 rounded-lg bg-primary-700 dark:bg-primary text-white font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0">01</span>
+                        <h3 class="text-sm sm:text-base font-bold text-text dark:text-text-dark [text-wrap:balance]">Create &amp; share 8-char code</h3>
                     </div>
+                    <p class="text-xs sm:text-sm text-text-secondary dark:text-text-dark-secondary leading-relaxed [text-wrap:pretty]">
+                        Name your trip or household list. Friends join immediately with a short code&mdash;no invite emails required.
+                    </p>
+                </div>
+
+                <div class="p-5 sm:p-6 rounded-2xl bg-background dark:bg-background-dark border border-border dark:border-border-dark">
+                    <div class="flex items-center gap-3 mb-3">
+                        <span class="w-8 h-8 rounded-lg bg-secondary dark:bg-secondary-600 text-white font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0">02</span>
+                        <h3 class="text-sm sm:text-base font-bold text-text dark:text-text-dark [text-wrap:balance]">Log shared bills or treats</h3>
+                    </div>
+                    <p class="text-xs sm:text-sm text-text-secondary dark:text-text-dark-secondary leading-relaxed [text-wrap:pretty]">
+                        Enter total MMK, check who participated, or toggle Payer Treat when you cover the table yourself.
+                    </p>
+                </div>
+
+                <div class="p-5 sm:p-6 rounded-2xl bg-background dark:bg-background-dark border border-border dark:border-border-dark">
+                    <div class="flex items-center gap-3 mb-3">
+                        <span class="w-8 h-8 rounded-lg bg-primary-700 dark:bg-primary text-white font-mono-tabular text-xs font-bold flex items-center justify-center shrink-0">03</span>
+                        <h3 class="text-sm sm:text-base font-bold text-text dark:text-text-dark [text-wrap:balance]">Settle member by member</h3>
+                    </div>
+                    <p class="text-xs sm:text-sm text-text-secondary dark:text-text-dark-secondary leading-relaxed [text-wrap:pretty]">
+                        Flip individual shares from <span class="font-mono-tabular text-[11px] font-bold text-warning-dark dark:text-warning-light">REMAINING</span> to <span class="font-mono-tabular text-[11px] font-bold text-primary-700 dark:text-primary-light">SETTLED</span> as each friend transfers cash or KPay.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Core Capabilities Bento Grid ────────────────────────────────────── -->
+    <section id="capabilities" class="py-12 sm:py-20 max-w-6xl mx-auto px-4 sm:px-6">
+        <div class="max-w-xl mb-8 sm:mb-12">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-secondary dark:text-secondary-light">Built for Real Group Dynamics</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-text dark:text-text-dark mt-1 [text-wrap:balance]">
+                Every messy group spending edge case, cleanly modeled.
+            </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+
+            <!-- Partial Settlement Interactive Preview Card (7 cols) -->
+            <div id="settlements" class="md:col-span-7 bg-surface dark:bg-surface-dark rounded-2xl p-5 sm:p-7 shadow-surface flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-50 dark:bg-primary-900/40 text-primary-800 dark:text-primary-light border border-primary-200 dark:border-primary-800 text-[11px] font-bold">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                            Partial Settlements
+                        </span>
+                        <span class="text-[11px] font-medium text-text-muted dark:text-text-dark-muted">Click buttons below to test</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-text dark:text-text-dark [text-wrap:balance]">Track who paid back without closing the whole bill</h3>
+                    <p class="text-xs sm:text-sm text-text-secondary dark:text-text-dark-secondary mt-1.5 leading-relaxed [text-wrap:pretty]">
+                        When two people owe you for transport and one pays early, mark their share settled while keeping the remaining balance open.
+                    </p>
+                </div>
+
+                <!-- Interactive Mini Settlement Ledger -->
+                <div class="mt-5 rounded-xl bg-background dark:bg-background-dark border border-border dark:border-border-dark p-3.5 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs pb-2.5 border-b border-border dark:border-border-dark">
+                        <div>
+                            <span class="font-bold text-text dark:text-text-dark">Highway Van Rental</span>
+                            <span class="text-text-secondary dark:text-text-dark-secondary ml-1.5 font-mono-tabular">&bull; 45,000 MMK total</span>
+                        </div>
+                        <span id="mini-settle-summary" class="font-mono-tabular text-[11px] font-bold text-warning-dark dark:text-warning-light bg-warning/10 border border-warning/30 px-2 py-0.5 rounded-md">
+                            1 REMAINING
+                        </span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 text-xs py-0.5">
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span class="font-semibold text-text dark:text-text-dark">Htet Myat Linn</span>
+                            <span class="font-mono-tabular text-text-secondary dark:text-text-dark-secondary">15,000 MMK</span>
+                        </div>
+                        <button type="button" data-member="0"
+                                class="js-toggle-settle px-3 py-1.5 min-h-[36px] rounded-lg bg-primary-50 dark:bg-primary-900/40 text-primary-800 dark:text-primary-light border border-primary-200 dark:border-primary-800 font-mono-tabular text-[11px] font-bold motion-safe:active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ease-out">
+                            SETTLED &#10003;
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 text-xs py-0.5">
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span class="font-semibold text-text dark:text-text-dark">Su Su</span>
+                            <span class="font-mono-tabular text-text-secondary dark:text-text-dark-secondary">15,000 MMK</span>
+                        </div>
+                        <button type="button" data-member="1"
+                                class="js-toggle-settle px-3 py-1.5 min-h-[36px] rounded-lg bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 text-white font-mono-tabular text-[11px] font-bold motion-safe:active:scale-[0.96] transition-[background-color,color,border-color,transform] duration-150 ease-out">
+                            Mark Settled
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dark Share Code Card (5 cols) -->
+            <div class="md:col-span-5 bg-slate-900 dark:bg-surface-dark dark-ledger-grid text-white rounded-2xl p-5 sm:p-7 shadow-surface flex flex-col justify-between">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-slate-200 text-[11px] font-bold mb-3">
+                        <i data-lucide="key-round" class="w-3.5 h-3.5 text-primary-light"></i>
+                        Instant Access
+                    </span>
+                    <h3 class="text-lg font-bold [text-wrap:balance]">8-Character Group Codes</h3>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed [text-wrap:pretty]">
+                        Share one short code in your group chat. Every member sees live expenses, category totals, and their exact net position.
+                    </p>
+                </div>
+
+                <div class="mt-6 p-3.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between gap-3">
                     <div>
-                        <h2 class="text-base font-bold text-slate-800">Trip to Pyin Oo Lwin &mdash; December 2026</h2>
-                        <p class="text-xs text-slate-400">4 members &bull; 8 shared expenses</p>
+                        <span class="text-[10px] uppercase tracking-wider text-slate-400 block">Active Group Code</span>
+                        <span class="font-mono-tabular text-base font-bold tracking-widest text-white">TKHI4MD4</span>
+                    </div>
+                    <button type="button"
+                            class="js-open-join px-3.5 py-2 min-h-[40px] rounded-lg bg-primary hover:bg-primary-light text-slate-950 text-xs font-bold motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out">
+                        Test Join
+                    </button>
+                </div>
+            </div>
+
+            <!-- Category & Settlement Progress Card (6 cols) -->
+            <div class="md:col-span-6 bg-surface dark:bg-surface-dark rounded-2xl p-5 sm:p-7 shadow-surface flex flex-col justify-between">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary-50 dark:bg-secondary-900/40 text-secondary-700 dark:text-secondary-light border border-secondary-200 dark:border-secondary-800 text-[11px] font-bold mb-3">
+                        <i data-lucide="pie-chart" class="w-3.5 h-3.5"></i>
+                        Group Analytics
+                    </span>
+                    <h3 class="text-lg font-bold text-text dark:text-text-dark [text-wrap:balance]">Category Spend &amp; Settlement Ratio</h3>
+                    <p class="text-xs sm:text-sm text-text-secondary dark:text-text-dark-secondary mt-1.5 leading-relaxed [text-wrap:pretty]">
+                        Monitor total trip outlay across Food, Transport, Stays, and Utilities alongside real-time settled vs. remaining progress.
+                    </p>
+                </div>
+
+                <div class="mt-5 space-y-2.5">
+                    <div class="flex items-center justify-between text-xs font-semibold">
+                        <span class="text-text-secondary dark:text-text-dark-secondary font-mono-tabular">Settled: 420,867 / 513,250 MMK</span>
+                        <span class="text-primary-700 dark:text-primary-light font-mono-tabular font-bold">82%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-surface-2 dark:bg-surface-dark-2 rounded-full overflow-hidden border border-border dark:border-border-dark">
+                        <div class="h-full bg-primary rounded-full" style="width: 82%"></div>
                     </div>
                 </div>
-                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-700">
-                    <span class="h-2 w-2 rounded-full bg-emerald-500"></span> Live Synced
-                </span>
             </div>
 
-            <!-- Mock items -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 my-6">
-                <div class="rounded-xl bg-slate-50/80 border border-slate-200/60 p-4">
-                    <div class="text-xs text-slate-500">Total Group Spend</div>
-                    <div class="text-xl font-bold text-slate-900 mt-1">450,000 <span class="text-xs font-normal text-slate-500">MMK</span></div>
+            <!-- Role & Payer Guardrails Card (6 cols) -->
+            <div class="md:col-span-6 bg-surface dark:bg-surface-dark rounded-2xl p-5 sm:p-7 shadow-surface flex flex-col justify-between">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-warning/10 text-warning-dark dark:text-warning-light border border-warning/30 text-[11px] font-bold mb-3">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                        Clear Ownership
+                    </span>
+                    <h3 class="text-lg font-bold text-text dark:text-text-dark [text-wrap:balance]">Payer &amp; Admin Settlement Controls</h3>
+                    <p class="text-xs sm:text-sm text-text-secondary dark:text-text-dark-secondary mt-1.5 leading-relaxed [text-wrap:pretty]">
+                        Only the member who paid&mdash;or the group admin&mdash;can confirm incoming repayments or edit expense splits, preventing accidental edits.
+                    </p>
                 </div>
-                <div class="rounded-xl bg-emerald-50/50 border border-emerald-200/60 p-4">
-                    <div class="text-xs text-emerald-700">Settled Amount</div>
-                    <div class="text-xl font-bold text-emerald-700 mt-1">337,500 <span class="text-xs font-normal text-emerald-600">MMK</span></div>
-                </div>
-                <div class="rounded-xl bg-rose-50/50 border border-rose-200/60 p-4">
-                    <div class="text-xs text-rose-700">Remaining to Settle</div>
-                    <div class="text-xl font-bold text-rose-700 mt-1">112,500 <span class="text-xs font-normal text-rose-600">MMK</span></div>
+
+                <div class="mt-5 flex flex-wrap gap-2 text-[11px] font-semibold text-text-secondary dark:text-text-dark-secondary">
+                    <span class="px-2.5 py-1 rounded-lg bg-surface-2 dark:bg-surface-dark-2 border border-border dark:border-border-dark">Exact integer rounding</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-surface-2 dark:bg-surface-dark-2 border border-border dark:border-border-dark">Audit-safe status states</span>
                 </div>
             </div>
 
-            <div class="text-xs text-center text-slate-400 pt-2 border-t border-slate-100">
-                Real-time SignalR notifications keep every member in sync instantly across devices.
-            </div>
         </div>
+    </section>
 
-        <!-- 3 Feature Columns -->
-        <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            <!-- Feature 1 -->
-            <div class="rounded-2xl bg-white border border-slate-200/80 p-7 shadow-sm hover:shadow-md hover:border-brand-200 transition-all">
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 text-brand-600 mb-5">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
-                </div>
-                <h2 class="text-lg font-bold text-slate-900 mb-2">Live SignalR Sync</h2>
-                <p class="text-sm text-slate-500 leading-relaxed">
-                    When anyone settles a payment or logs a new receipt, your dashboard updates instantaneously without needing to refresh.
+    <!-- ── Final Quick-Start Banner ────────────────────────────────────────── -->
+    <section id="start-group" class="pb-14 sm:pb-20 max-w-6xl mx-auto px-4 sm:px-6">
+        <div class="bg-slate-900 dark:bg-surface-dark dark-ledger-grid text-white rounded-2xl sm:rounded-3xl p-6 sm:p-10 shadow-surface flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div class="max-w-lg space-y-2">
+                <h2 class="text-xl sm:text-3xl font-extrabold tracking-tight [text-wrap:balance]">
+                    Start your next group ledger in 15 seconds.
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-300 [text-wrap:pretty]">
+                    Create a list for your trip, apartment, or team lunch and get an instant share code.
                 </p>
             </div>
 
-            <!-- Feature 2 -->
-            <div class="rounded-2xl bg-white border border-slate-200/80 p-7 shadow-sm hover:shadow-md hover:border-brand-200 transition-all">
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 mb-5">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                </div>
-                <h2 class="text-lg font-bold text-slate-900 mb-2">1-Click Settlement</h2>
-                <p class="text-sm text-slate-500 leading-relaxed">
-                    Mark shares settled with a single tap. See exact owes, track timestamps, and review complete settlement audits.
-                </p>
-            </div>
-
-            <!-- Feature 3 -->
-            <div class="rounded-2xl bg-white border border-slate-200/80 p-7 shadow-sm hover:shadow-md hover:border-brand-200 transition-all">
-                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-50 text-violet-600 mb-5">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
-                    </svg>
-                </div>
-                <h2 class="text-lg font-bold text-slate-900 mb-2">Visual Breakdown Charts</h2>
-                <p class="text-sm text-slate-500 leading-relaxed">
-                    Interactive ApexCharts show paid vs remaining proportions and member balance breakdowns at a glance.
-                </p>
-            </div>
+            <form id="quick-start-form" class="w-full lg:w-auto flex flex-col sm:flex-row gap-2.5">
+                <input type="text"
+                       id="group-name-input"
+                       required
+                       placeholder="Group name (e.g., Kalaw Trek)"
+                       class="px-4 py-3 min-h-[44px] rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-slate-400 text-sm outline-none focus:border-primary sm:w-64 transition-[border-color] duration-150" />
+                <button type="submit"
+                        class="px-5 py-3 min-h-[44px] rounded-xl bg-primary hover:bg-primary-light active:scale-[0.96] text-slate-950 text-sm font-bold transition-[background-color,transform] duration-150 ease-out whitespace-nowrap">
+                    Create Group
+                </button>
+            </form>
         </div>
+    </section>
 
+</div>
+
+<!-- ── Mobile-First Sticky Bottom Thumb Bar (< md screens) ─────────────────── -->
+<div class="fixed bottom-0 inset-x-0 z-40 md:hidden bg-surface/95 dark:bg-surface-dark/95 backdrop-blur-md border-t border-border dark:border-border-dark px-4 py-2.5 flex items-center gap-2.5">
+    <button type="button"
+            class="js-open-join flex-1 min-h-[44px] py-2.5 rounded-xl border border-border dark:border-border-dark bg-surface dark:bg-surface-dark active:bg-surface-2 dark:active:bg-surface-dark-2 text-text dark:text-text-dark text-xs font-bold motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out">
+        Enter Code
+    </button>
+    @if (isAuth)
+    {
+        <a asp-controller="Groups" asp-action="Index"
+           class="flex-1 min-h-[44px] py-2.5 rounded-xl bg-primary-700 dark:bg-primary active:bg-primary-800 text-white text-xs font-bold flex items-center justify-center motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out">
+            My Groups
+        </a>
+    }
+    else
+    {
+        <a href="#start-group"
+           class="flex-1 min-h-[44px] py-2.5 rounded-xl bg-primary-700 dark:bg-primary active:bg-primary-800 text-white text-xs font-bold flex items-center justify-center motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out">
+            Create Group
+        </a>
+    }
+</div>
+
+<!-- ── Join with Share Code Modal ────────────────────────────────────────── -->
+<div id="join-modal" class="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="join-modal-title">
+    <div class="bg-surface dark:bg-surface-dark rounded-2xl w-full max-w-sm p-5 sm:p-6 shadow-surface">
+        <div class="flex items-center justify-between mb-3">
+            <h3 id="join-modal-title" class="text-base font-bold text-text dark:text-text-dark">Join Existing Group</h3>
+            <button type="button" id="close-join-modal" aria-label="Close modal"
+                    class="w-10 h-10 -mr-2 rounded-xl flex items-center justify-center text-text-muted hover:bg-surface-2 dark:hover:bg-surface-dark-2 hover:text-text dark:hover:text-text-dark motion-safe:active:scale-[0.96] transition-[background-color,color,transform] duration-150">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        <p class="text-xs text-text-secondary dark:text-text-dark-secondary mb-4 [text-wrap:pretty]">
+            Enter the 8-character share code from your group creator.
+        </p>
+        @if (isAuth)
+        {
+            <form asp-controller="Groups" asp-action="Join" method="post" id="join-code-form" class="space-y-3">
+                @Html.AntiForgeryToken()
+                <input type="text"
+                       id="share-code-input"
+                       name="shareCode"
+                       maxlength="8"
+                       required
+                       autocomplete="off"
+                       placeholder="TKHI4MD4"
+                       class="w-full px-4 py-3 min-h-[44px] rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark focus:border-primary font-mono-tabular text-center text-lg font-bold uppercase tracking-widest text-text dark:text-text-dark outline-none transition-[border-color] duration-150" />
+                <button type="submit"
+                        class="w-full py-3 min-h-[44px] rounded-xl bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 text-white text-sm font-bold motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out">
+                    Open Group Ledger
+                </button>
+            </form>
+        }
+        else
+        {
+            <form id="join-code-form" class="space-y-3">
+                <input type="text"
+                       id="share-code-input"
+                       maxlength="8"
+                       required
+                       autocomplete="off"
+                       placeholder="TKHI4MD4"
+                       class="w-full px-4 py-3 min-h-[44px] rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark focus:border-primary font-mono-tabular text-center text-lg font-bold uppercase tracking-widest text-text dark:text-text-dark outline-none transition-[border-color] duration-150" />
+                <button type="submit"
+                        class="w-full py-3 min-h-[44px] rounded-xl bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 text-white text-sm font-bold motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out">
+                    Open Group Ledger
+                </button>
+            </form>
+        }
     </div>
 </div>
+
+@section scripts {
+<script>
+    $(function () {
+        const isAuthenticated = @(isAuth ? "true" : "false");
+
+        const demoMembers = [
+            { id: "u1", name: "Htet Min Lu (You • Payer)", selected: false },
+            { id: "u2", name: "Htet Myat Linn", selected: true },
+            { id: "u3", name: "Su Su", selected: true }
+        ];
+
+        const settleStates = [true, false]; // true = SETTLED, false = REMAINING
+
+        const fmt = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+        function notifyToast(msg) {
+            if (typeof window.showToast === "function") {
+                window.showToast(msg, "success");
+                return;
+            }
+            const $container = $("#toast-container");
+            if ($container.length) {
+                const $el = $('<div class="pointer-events-auto rounded-xl bg-slate-900 dark:bg-surface-dark text-white text-xs font-semibold px-4 py-3 shadow-surface border border-white/10"></div>').text(msg);
+                $container.append($el);
+                setTimeout(() => $el.fadeOut(200, () => $el.remove()), 2400);
+            }
+        }
+
+        function renderHeroDemo() {
+            const raw = $("#demo-amount").val().replace(/[^\d]/g, "");
+            const total = raw ? parseInt(raw, 10) : 0;
+            const isTreat = $("#demo-treat").is(":checked");
+            const active = demoMembers.filter(m => m.selected);
+            const share = !isTreat && active.length > 0 ? Math.round(total / active.length) : 0;
+
+            const $list = $("#demo-members-list").empty();
+            demoMembers.forEach(m => {
+                const checked = !isTreat && m.selected;
+                const owed = checked ? share : 0;
+
+                const rowClass = checked
+                    ? "border-primary bg-primary-50/40 dark:bg-primary-900/20"
+                    : "border-border dark:border-border-dark bg-surface dark:bg-surface-dark";
+                const stateClass = isTreat
+                    ? "opacity-50 cursor-not-allowed"
+                    : "cursor-pointer hover:bg-surface-2 dark:hover:bg-surface-dark-2 motion-safe:active:scale-[0.98]";
+                const boxClass = checked
+                    ? "bg-primary-700 dark:bg-primary border-primary-700 dark:border-primary text-white"
+                    : "border-border dark:border-border-dark bg-surface dark:bg-surface-dark";
+                const amountClass = owed > 0
+                    ? "text-text dark:text-text-dark"
+                    : "text-text-muted dark:text-text-dark-muted";
+
+                $list.append(`
+                    <button type="button" data-id="${m.id}"
+                            class="demo-member-row w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-left transition-[background-color,border-color,transform] duration-150 ease-out ${rowClass} ${stateClass}">
+                        <span class="flex items-center gap-2.5">
+                            <span class="w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-[background-color,border-color] duration-150 ${boxClass}">
+                                ${checked ? '<i data-lucide="check" class="w-3 h-3"></i>' : ""}
+                            </span>
+                            <span class="text-xs font-semibold text-text dark:text-text-dark">${m.name}</span>
+                        </span>
+                        <span class="text-xs font-bold font-mono-tabular ${amountClass}">
+                            ${fmt(owed)} MMK
+                        </span>
+                    </button>
+                `);
+            });
+
+            const yourShare = !isTreat && demoMembers[0].selected ? share : 0;
+            const lent = Math.max(0, total - yourShare);
+
+            if (isTreat) {
+                $("#demo-status").text("Payer Treat active \u2022 Members owe 0 MMK");
+                $("#demo-net-pill")
+                    .attr("class", "inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-warning/10 text-warning-dark dark:text-warning-light border border-warning/30 font-mono-tabular text-xs font-bold")
+                    .text("Treat (0 MMK owed)");
+            } else if (active.length === 0) {
+                $("#demo-status").text("Tap at least 1 member above to split");
+                $("#demo-net-pill")
+                    .attr("class", "inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-surface-2 dark:bg-surface-dark-2 text-text-muted dark:text-text-dark-muted font-mono-tabular text-xs font-semibold")
+                    .text("0 MMK split");
+            } else {
+                $("#demo-status").text(`Split equally across ${active.length} member${active.length > 1 ? "s" : ""}`);
+                $("#demo-net-pill")
+                    .attr("class", "inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-primary-50 dark:bg-primary-900/40 text-primary-800 dark:text-primary-light border border-primary-200 dark:border-primary-800 font-mono-tabular text-xs font-bold")
+                    .text(`You lent +${fmt(lent)} MMK`);
+            }
+
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        // Hero Demo Event Bindings
+        $("#demo-amount").on("input", function () {
+            const digits = $(this).val().replace(/[^\d]/g, "");
+            $(this).val(digits ? fmt(parseInt(digits, 10)) : "");
+            renderHeroDemo();
+        });
+
+        $(".js-preset").on("click", function () {
+            const val = parseInt($(this).data("preset"), 10);
+            $("#demo-amount").val(fmt(val));
+            $(".js-preset")
+                .removeClass("bg-primary-50 dark:bg-primary-900/40 border-primary font-bold text-primary-800 dark:text-primary-light")
+                .addClass("bg-surface dark:bg-surface-dark border-border dark:border-border-dark font-semibold text-text-secondary dark:text-text-dark-secondary");
+            $(this)
+                .removeClass("bg-surface dark:bg-surface-dark border-border dark:border-border-dark font-semibold text-text-secondary dark:text-text-dark-secondary")
+                .addClass("bg-primary-50 dark:bg-primary-900/40 border-primary font-bold text-primary-800 dark:text-primary-light");
+            renderHeroDemo();
+        });
+
+        $("#demo-treat").on("change", renderHeroDemo);
+
+        $(document).on("click", ".demo-member-row", function () {
+            if ($("#demo-treat").is(":checked")) return;
+            const member = demoMembers.find(x => x.id === $(this).data("id"));
+            if (member) {
+                member.selected = !member.selected;
+                renderHeroDemo();
+            }
+        });
+
+        let copyResetTimer = null;
+        $("#copy-demo-code").on("click", function () {
+            navigator.clipboard?.writeText("TKHI4MD4");
+            notifyToast("Copied demo code TKHI4MD4");
+
+            $("#copy-icon-default").removeClass("scale-100 opacity-100 blur-0").addClass("scale-[0.25] opacity-0 blur-[4px]");
+            $("#copy-icon-done").removeClass("scale-[0.25] opacity-0 blur-[4px]").addClass("scale-100 opacity-100 blur-0");
+            clearTimeout(copyResetTimer);
+            copyResetTimer = setTimeout(function () {
+                $("#copy-icon-done").removeClass("scale-100 opacity-100 blur-0").addClass("scale-[0.25] opacity-0 blur-[4px]");
+                $("#copy-icon-default").removeClass("scale-[0.25] opacity-0 blur-[4px]").addClass("scale-100 opacity-100 blur-0");
+            }, 1500);
+        });
+
+        // Interactive Partial Settlement Demo in Bento Card
+        $(".js-toggle-settle").on("click", function () {
+            const idx = parseInt($(this).data("member"), 10);
+            settleStates[idx] = !settleStates[idx];
+            const isSettled = settleStates[idx];
+
+            $(this)
+                .toggleClass("bg-primary-50 dark:bg-primary-900/40 text-primary-800 dark:text-primary-light border border-primary-200 dark:border-primary-800", isSettled)
+                .toggleClass("bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 text-white", !isSettled)
+                .text(isSettled ? "SETTLED \u2713" : "Mark Settled");
+
+            const remaining = settleStates.filter(s => !s).length;
+            const $summary = $("#mini-settle-summary");
+            if (remaining === 0) {
+                $summary
+                    .attr("class", "font-mono-tabular text-[11px] font-bold text-primary-800 dark:text-primary-light bg-primary-50 dark:bg-primary-900/40 border border-primary-200 dark:border-primary-800 px-2 py-0.5 rounded-md")
+                    .text("ALL SETTLED");
+            } else {
+                $summary
+                    .attr("class", "font-mono-tabular text-[11px] font-bold text-warning-dark dark:text-warning-light bg-warning/10 border border-warning/30 px-2 py-0.5 rounded-md")
+                    .text(`${remaining} REMAINING`);
+            }
+        });
+
+        // Join Modal Controls
+        $(".js-open-join").on("click", function () {
+            $("#join-modal").removeClass("hidden").addClass("flex");
+            setTimeout(() => $("#share-code-input").focus(), 50);
+        });
+
+        function closeJoinModal() {
+            $("#join-modal").addClass("hidden").removeClass("flex");
+        }
+
+        $("#close-join-modal").on("click", closeJoinModal);
+        $("#join-modal").on("click", function (e) {
+            if (e.target === this) closeJoinModal();
+        });
+        $(document).on("keydown", function (e) {
+            if (e.key === "Escape" && !$("#join-modal").hasClass("hidden")) {
+                closeJoinModal();
+            }
+        });
+
+        if (!isAuthenticated) {
+            $("#join-code-form").on("submit", function (e) {
+                e.preventDefault();
+                const code = $("#share-code-input").val().trim().toUpperCase();
+                if (!code) return;
+                window.location.href = `/Groups/Join?shareCode=${encodeURIComponent(code)}`;
+            });
+        }
+
+        $("#quick-start-form").on("submit", function (e) {
+            e.preventDefault();
+            const name = $("#group-name-input").val().trim();
+            if (!name) return;
+            if (isAuthenticated) {
+                window.location.href = `/Groups/Create?name=${encodeURIComponent(name)}`;
+            } else {
+                window.location.href = `/Auth/Register`;
+            }
+        });
+
+        renderHeroDemo();
+    });
+</script>
+}

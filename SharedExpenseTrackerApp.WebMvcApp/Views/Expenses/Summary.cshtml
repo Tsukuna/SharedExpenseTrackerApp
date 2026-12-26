@@ -1,4 +1,5 @@
 @using SharedExpenseTrackerApp.Domain.Models.Expense
+@using System.Text.Json
 @{
     ViewData["Title"] = "Summary — " + ViewData["ListName"];
     Layout = "~/Views/Shared/_Layout.cshtml";
@@ -12,243 +13,376 @@
     decimal remaining   = (decimal)(ViewData["RemainingAmount"] ?? 0m);
     decimal settled     = (decimal)(ViewData["SettledAmount"] ?? 0m);
     int settledCount    = (int)(ViewData["SettledCount"] ?? 0);
+
+    decimal grandTotal = settled + remaining;
+    decimal settledPct = grandTotal > 0 ? Math.Round(settled / grandTotal * 100m, 1) : 100m;
+
+    Func<string, string> getInitials = (name) =>
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper();
+        return (parts[0][0].ToString() + parts[^1][0].ToString()).ToUpper();
+    };
+
+    var memberData = expenses
+        .SelectMany(e => e.ShareRecords
+            .Where(r => !r.IsPaidFirst)
+            .Select(r => new { Expense = e, Record = r }))
+        .GroupBy(x => new { x.Record.UserId, x.Record.UserFullName })
+        .Select(g => new
+        {
+            userId = g.Key.UserId,
+            name = g.Key.UserFullName,
+            initials = getInitials(g.Key.UserFullName),
+            isYou = g.Key.UserId == currentUserId,
+            remainingTotal = g.Where(x => string.Equals(x.Record.Status, "Remaining", StringComparison.OrdinalIgnoreCase)).Sum(x => x.Record.Amount),
+            shares = g.OrderBy(x => string.Equals(x.Record.Status, "Settled", StringComparison.OrdinalIgnoreCase))
+                      .ThenByDescending(x => x.Expense.CreatedAt)
+                      .Select(x => new
+                      {
+                          recordId = x.Record.Id,
+                          expenseId = x.Expense.Id,
+                          title = x.Expense.Name,
+                          category = string.IsNullOrWhiteSpace(x.Expense.Category) ? "General" : x.Expense.Category,
+                          paidBy = x.Expense.PaidByUserName,
+                          canSettle = x.Expense.PaidByUserId == currentUserId,
+                          date = x.Expense.CreatedAt.ToString("MMM d"),
+                          amount = x.Record.Amount,
+                          settled = string.Equals(x.Record.Status, "Settled", StringComparison.OrdinalIgnoreCase)
+                      }).ToList()
+        })
+        .OrderByDescending(m => m.remainingTotal)
+        .ThenBy(m => m.name)
+        .ToList();
+
+    int unsettledMembersCount = memberData.Count(m => m.remainingTotal > 0);
+    var memberDataJson = JsonSerializer.Serialize(memberData);
 }
 
-<div class="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-10">
+<div class="max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-16 space-y-6">
 
-    <!-- Back link -->
-    <a href="/Lists/Details/@listId"
-       class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-600 transition-colors mb-6">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-        Back to @ViewData["ListName"]
-    </a>
-
-    <!-- Header -->
-    <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                Financial Summary
-            </h1>
-            <p class="mt-1 text-sm text-slate-500">
-                Detailed settlement status and balance breakdown for <span class="font-semibold text-slate-800">@ViewData["ListName"]</span>
-            </p>
+    <!-- Top Breadcrumb & Title Bar -->
+    <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <a href="/Lists/Details/@listId"
+               class="w-9 h-9 rounded-xl bg-surface dark:bg-surface-dark shadow-surface hover:bg-surface-2 dark:hover:bg-surface-dark-2 flex items-center justify-center text-text dark:text-text-dark motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150 shrink-0"
+               aria-label="Back to @ViewData["ListName"]">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </a>
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold uppercase tracking-wider text-text-muted dark:text-text-dark-muted hidden sm:inline">Statement</span>
+                <span class="text-border dark:text-border-dark hidden sm:inline">/</span>
+                <h1 class="font-bold text-sm sm:text-base text-text dark:text-text-dark tracking-tight truncate">@ViewData["ListName"]</h1>
+            </div>
         </div>
+
+        <span class="font-mono-tabular text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-surface dark:bg-surface-dark shadow-surface text-text-secondary dark:text-text-dark-secondary shrink-0">
+            @totalCount EXPENSE@(totalCount != 1 ? "S" : "")
+        </span>
     </div>
 
-    <!-- Stat cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
-        <!-- Remaining -->
-        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 relative overflow-hidden">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Remaining to Settle</span>
-                <span class="flex h-2.5 w-2.5 rounded-full bg-rose-500"></span>
-            </div>
-            <p class="text-3xl font-extrabold text-rose-600 tracking-tight">@remaining.ToString("N0") <span class="text-base font-semibold">MMK</span></p>
-            <p class="mt-2 text-xs text-slate-400">@remainingCount unsettled share@(remainingCount != 1 ? "s" : "")</p>
-        </div>
-
-        <!-- Settled -->
-        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 relative overflow-hidden">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Total Settled</span>
-                <span class="flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-            </div>
-            <p class="text-3xl font-extrabold text-emerald-600 tracking-tight">@settled.ToString("N0") <span class="text-base font-semibold">MMK</span></p>
-            <p class="mt-2 text-xs text-slate-400">@settledCount settled share@(settledCount != 1 ? "s" : "")</p>
-        </div>
-
-        <!-- Total -->
-        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 relative overflow-hidden">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total List Cost</span>
-                <span class="flex h-2.5 w-2.5 rounded-full bg-slate-400"></span>
-            </div>
-            <p class="text-3xl font-extrabold text-slate-800 tracking-tight">@totalAmount.ToString("N0") <span class="text-base font-semibold">MMK</span></p>
-            <p class="mt-2 text-xs text-slate-400">@totalCount recorded expense@(totalCount != 1 ? "s" : "")</p>
-        </div>
-    </div>
-
-    <div class="grid gap-8 lg:grid-cols-2">
-        <!-- Chart -->
-        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm p-6 sm:p-7 flex flex-col justify-between">
+    <!-- Main Statement Card -->
+    <section class="bg-surface dark:bg-surface-dark rounded-2xl shadow-surface overflow-hidden">
+        <!-- Top Title Row -->
+        <div class="px-5 sm:px-7 py-5 border-b border-border dark:border-border-dark flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <h2 class="text-base font-bold text-slate-900 tracking-tight mb-1">Settled vs Remaining</h2>
-                <p class="text-xs text-slate-400 mb-6">Proportion of settled shares in this list</p>
+                <span class="font-mono-tabular text-[11px] font-semibold uppercase tracking-wider text-text-muted dark:text-text-dark-muted">Settlement Summary &bull; Group Ledger</span>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-text dark:text-text-dark tracking-tight mt-0.5 [text-wrap:balance]">Financial Summary</h2>
             </div>
-            <div id="expense-chart" class="min-h-[280px] flex items-center justify-center"></div>
-        </div>
 
-        <!-- Member Summary Card -->
-        <div class="rounded-3xl bg-white border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
-            @{
-                var memberRemainingSummaries = expenses
-                    .SelectMany(e => e.ShareRecords
-                        .Where(r => string.Equals(r.Status, "Remaining", StringComparison.OrdinalIgnoreCase))
-                        .Select(r => new { Expense = e, Record = r }))
-                    .GroupBy(x => new { x.Record.UserId, x.Record.UserFullName })
-                    .Select(g => new
-                    {
-                        UserId = g.Key.UserId,
-                        UserFullName = g.Key.UserFullName,
-                        TotalRemaining = g.Sum(x => x.Record.Amount),
-                        ExpenseCount = g.Count(),
-                        Items = g.Select(x => new {
-                            ExpenseName = x.Expense.Name,
-                            PaidBy = x.Expense.PaidByUserName,
-                            Amount = x.Record.Amount
-                        }).ToList()
-                    })
-                    .OrderByDescending(m => m.TotalRemaining)
-                    .ThenBy(m => m.UserFullName)
-                    .ToList();
-
-                var fullySettledMembers = expenses
-                    .SelectMany(e => e.ShareRecords)
-                    .GroupBy(r => new { r.UserId, r.UserFullName })
-                    .Where(g => !memberRemainingSummaries.Any(m => m.UserId == g.Key.UserId))
-                    .Select(g => g.Key.UserFullName)
-                    .Distinct()
-                    .OrderBy(name => name)
-                    .ToList();
-
-                Func<string, string> getInitials = (name) => {
-                    if (string.IsNullOrWhiteSpace(name)) return "?";
-                    var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper();
-                    return (parts[0][0].ToString() + parts[parts.Length - 1][0].ToString()).ToUpper();
-                };
-            }
-
-            <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-                <div>
-                    <h2 class="text-base font-bold text-slate-900 tracking-tight">Member Balances</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Remaining unsettled amounts by member</p>
-                </div>
-                @if (memberRemainingSummaries.Any())
+            <div class="self-start sm:self-auto">
+                @if (unsettledMembersCount == 0)
                 {
-                    <span class="rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
-                        @memberRemainingSummaries.Count unsettled
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-primary-50 dark:bg-primary-900/40 text-primary-800 dark:text-primary-light border border-primary-200 dark:border-primary-800">
+                        <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                        <span>All balances settled</span>
+                    </span>
+                }
+                else
+                {
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-warning/10 text-warning-dark dark:text-warning-light border border-warning/30">
+                        <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>
+                        <span>@unsettledMembersCount member@(unsettledMembersCount != 1 ? "s" : "") unsettled</span>
                     </span>
                 }
             </div>
-
-            @if (!memberRemainingSummaries.Any())
-            {
-                <div class="flex flex-col items-center justify-center py-16 text-center px-6 my-auto">
-                    <div class="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/50 shadow-sm">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                    </div>
-                    <p class="text-base font-bold text-slate-800">All caught up!</p>
-                    <p class="text-xs text-slate-400 mt-1 max-w-xs">All members have settled their full shares in this list.</p>
-                </div>
-            }
-            else
-            {
-                <div class="divide-y divide-slate-100 flex-grow">
-                    @foreach (var m in memberRemainingSummaries)
-                    {
-                        var initials = getInitials(m.UserFullName);
-                        <details class="group select-none">
-                            <summary class="flex items-center justify-between px-6 py-4 cursor-pointer hover:bg-slate-50/80 transition-colors list-none">
-                                <div class="flex items-center gap-3">
-                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-slate-100 to-slate-200 text-slate-700 font-bold text-xs border border-slate-200/80 shadow-xs">
-                                        @initials
-                                    </div>
-                                    <div>
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-sm font-bold text-slate-800">@m.UserFullName</span>
-                                            @if (m.UserId == currentUserId)
-                                            {
-                                                <span class="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700 border border-brand-200">You</span>
-                                            }
-                                        </div>
-                                        <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
-                                            <span>@m.ExpenseCount share@(m.ExpenseCount > 1 ? "s" : "")</span>
-                                            <span class="text-slate-300">&bull;</span>
-                                            <span class="text-brand-600 inline-flex items-center gap-0.5 font-medium hover:underline text-[11px]">
-                                                View breakdown
-                                                <svg class="h-3 w-3 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                                                </svg>
-                                            </span>
-                                        </p>
-                                    </div>
-                                </div>
-                                <div class="text-right">
-                                    <span class="text-base font-bold text-rose-600">@m.TotalRemaining.ToString("N0") <span class="text-xs font-semibold">MMK</span></span>
-                                </div>
-                            </summary>
-
-                            <!-- Breakdown of expenses for this member -->
-                            <div class="bg-slate-50/70 border-t border-slate-100 px-6 py-3.5 space-y-2">
-                                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Expense Breakdown</p>
-                                <div class="space-y-1.5">
-                                    @foreach (var item in m.Items)
-                                    {
-                                        <div class="flex items-center justify-between text-xs py-2 px-3.5 rounded-xl bg-white border border-slate-200/80 shadow-xs">
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-medium text-slate-800">@item.ExpenseName</span>
-                                                <span class="text-[11px] text-slate-400">(paid by @item.PaidBy)</span>
-                                            </div>
-                                            <span class="font-bold text-rose-600">@item.Amount.ToString("N0") MMK</span>
-                                        </div>
-                                    }
-                                </div>
-                            </div>
-                        </details>
-                    }
-                </div>
-            }
-
-            @if (fullySettledMembers.Any())
-            {
-                <details class="border-t border-slate-200/80 group/settled bg-slate-50/40 select-none mt-auto">
-                    <summary class="flex items-center justify-between px-6 py-3 cursor-pointer hover:bg-slate-100/60 transition-colors list-none text-xs font-semibold text-slate-500">
-                        <span class="flex items-center gap-1.5 text-emerald-700">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            @fullySettledMembers.Count member@(fullySettledMembers.Count > 1 ? "s" : "") fully settled
-                        </span>
-                        <svg class="h-3.5 w-3.5 text-slate-400 transition-transform group-open/settled:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </summary>
-                    <div class="divide-y divide-slate-100 bg-white">
-                        @foreach (var name in fullySettledMembers)
-                        {
-                            <div class="flex items-center justify-between px-6 py-2.5 text-xs">
-                                <span class="font-medium text-slate-700">@name</span>
-                                <span class="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
-                                    Settled &bull; 0 MMK
-                                </span>
-                            </div>
-                        }
-                    </div>
-                </details>
-            }
         </div>
-    </div>
+
+        <!-- 3-Column Tabular Figures -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border dark:divide-border-dark">
+            <div class="p-5 sm:p-7">
+                <div class="flex items-center justify-between text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
+                    <span>REMAINING TO SETTLE</span>
+                    <i data-lucide="arrow-up-right" class="w-4 h-4 text-warning-dark dark:text-warning-light"></i>
+                </div>
+                <p class="font-mono-tabular text-2xl sm:text-3xl font-bold text-warning-dark dark:text-warning-light mt-2">
+                    @remaining.ToString("N0") <span class="text-xs font-medium text-text-muted">MMK</span>
+                </p>
+                <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-1.5">
+                    @remainingCount unsettled share@(remainingCount != 1 ? "s" : "")
+                </p>
+            </div>
+
+            <div class="p-5 sm:p-7">
+                <div class="flex items-center justify-between text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
+                    <span>TOTAL SETTLED</span>
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-primary-700 dark:text-primary-light"></i>
+                </div>
+                <p class="font-mono-tabular text-2xl sm:text-3xl font-bold text-primary-700 dark:text-primary-light mt-2">
+                    @settled.ToString("N0") <span class="text-xs font-medium text-text-muted">MMK</span>
+                </p>
+                <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-1.5">
+                    @settledCount settled share@(settledCount != 1 ? "s" : "") reimbursed
+                </p>
+            </div>
+
+            <div class="p-5 sm:p-7 bg-surface-2/40 dark:bg-surface-dark-2/30">
+                <div class="flex items-center justify-between text-xs font-semibold text-text-secondary dark:text-text-dark-secondary">
+                    <span>TOTAL LIST COST</span>
+                    <i data-lucide="layers" class="w-4 h-4 text-secondary"></i>
+                </div>
+                <p class="font-mono-tabular text-2xl sm:text-3xl font-bold text-text dark:text-text-dark mt-2">
+                    @totalAmount.ToString("N0") <span class="text-xs font-medium text-text-muted">MMK</span>
+                </p>
+                <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-1.5">
+                    @totalCount recorded expense@(totalCount != 1 ? "s" : "")
+                </p>
+            </div>
+        </div>
+
+        <!-- Proportional Allocation Bar -->
+        <div class="px-5 sm:px-7 py-5 bg-surface-2/40 dark:bg-surface-dark-2/30 border-t border-border dark:border-border-dark">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-2.5">
+                <span class="font-bold text-text dark:text-text-dark">Proportional Breakdown</span>
+                <span class="font-mono-tabular font-bold text-primary-700 dark:text-primary-light">@settledPct% SETTLED</span>
+            </div>
+
+            <div id="proportional-bar" class="w-full h-3.5 bg-surface-2 dark:bg-surface-dark-2 rounded-lg overflow-hidden flex gap-0.5 p-0.5 border border-border dark:border-border-dark">
+                <!-- Populated by JS -->
+            </div>
+
+            <div id="proportional-legend" class="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-3 text-[11px] font-medium text-text-secondary dark:text-text-dark-secondary">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Master-Detail Statement Grid -->
+    @if (!memberData.Any())
+    {
+        <div class="bg-surface dark:bg-surface-dark rounded-2xl p-12 text-center shadow-surface">
+            <div class="w-12 h-12 rounded-xl bg-primary-50 dark:bg-primary-900/40 text-primary-700 dark:text-primary-light flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+            </div>
+            <p class="text-base font-bold text-text dark:text-text-dark">No member shares recorded yet</p>
+            <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-1">Add an expense to this list to see member-by-member settlement breakdowns.</p>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Left: Member Balances Directory (6 cols) -->
+            <section class="lg:col-span-6 bg-surface dark:bg-surface-dark rounded-2xl shadow-surface overflow-hidden">
+                <div class="px-5 py-4 border-b border-border dark:border-border-dark flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-bold text-text dark:text-text-dark">Member Balances</h3>
+                        <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-0.5">Select a member to inspect &amp; settle shares</p>
+                    </div>
+                    <span class="font-mono-tabular text-[11px] font-semibold text-text-muted dark:text-text-dark-muted">@memberData.Count MEMBER@(memberData.Count != 1 ? "S" : "")</span>
+                </div>
+
+                <div id="member-directory" class="divide-y divide-border dark:divide-border-dark"></div>
+            </section>
+
+            <!-- Right: Selected Member Statement Inspector (6 cols) -->
+            <aside class="lg:col-span-6 lg:sticky lg:top-20 bg-surface dark:bg-surface-dark rounded-2xl shadow-surface overflow-hidden">
+                <div id="statement-inspector"></div>
+            </aside>
+
+        </div>
+    }
 </div>
 
 @section scripts {
-<!-- ApexCharts CDN -->
-<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
-<script src="~/js/charts.js" asp-append-version="true"></script>
 <script>
     $(function () {
-        initExpenseChart('expense-chart', @settled.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), @remaining.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+        const LIST_ID = @listId;
+        const GROUP_ID = @groupId;
+        const SETTLED_AMOUNT = @settled.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        const GRAND_TOTAL = @grandTotal.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        const members = @Html.Raw(memberDataJson);
 
-        // SignalR registration
-        window._signalRConfig = { groupId: @groupId, listId: @listId, currentUserId: @currentUserId };
-        if (typeof window.joinSignalRListGroup === 'function') {
-            window.joinSignalRListGroup(@groupId, @listId);
+        const dotColors = ["bg-warning", "bg-secondary", "bg-rose-500", "bg-primary-700"];
+        let selectedUserId = members.length > 0 ? members[0].userId : null;
+
+        const fmt = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         }
 
+        function renderProportionalBar() {
+            const $bar = $("#proportional-bar").empty();
+            const $legend = $("#proportional-legend").empty();
+
+            if (GRAND_TOTAL <= 0) {
+                $bar.append(`<div class="h-full bg-primary rounded-sm w-full"></div>`);
+                $legend.append(`<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-primary"></span>Settled (<span class="font-mono-tabular">100%</span>)</span>`);
+                return;
+            }
+
+            const pSettled = Math.round((SETTLED_AMOUNT / GRAND_TOTAL) * 100);
+            if (pSettled > 0) {
+                $bar.append(`<div class="h-full bg-primary rounded-sm transition-[width] duration-300" style="width: ${pSettled}%" title="Settled"></div>`);
+            }
+            $legend.append(`<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-primary"></span>Settled (<span class="font-mono-tabular">${pSettled}%</span>)</span>`);
+
+            members.forEach((m, idx) => {
+                if (m.remainingTotal <= 0) return;
+                const pct = Math.max(1, Math.round((m.remainingTotal / GRAND_TOTAL) * 100));
+                const color = dotColors[idx % dotColors.length];
+                $bar.append(`<div class="h-full ${color} rounded-sm transition-[width] duration-300" style="width: ${pct}%" title="${escapeHtml(m.name)}"></div>`);
+                $legend.append(`<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm ${color}"></span>${escapeHtml(m.name)} (<span class="font-mono-tabular">${pct}%</span>)</span>`);
+            });
+        }
+
+        function renderDirectoryAndInspector() {
+            const $dir = $("#member-directory").empty();
+            if (!members.length) return;
+
+            members.forEach((m, idx) => {
+                const pendingCount = m.shares.filter(s => !s.settled).length;
+                const isSelected = m.userId === selectedUserId;
+                const isCleared = pendingCount === 0;
+                const dotColor = isCleared ? "bg-primary" : dotColors[idx % dotColors.length];
+
+                $dir.append(`
+                    <button type="button" data-uid="${m.userId}"
+                            class="select-member-row w-full text-left px-5 py-4 flex items-center justify-between gap-3 cursor-pointer transition-[background-color,border-color] duration-150 ${
+                                isSelected
+                                    ? "bg-surface-2/70 dark:bg-surface-dark-2/60 border-l-4 border-l-primary"
+                                    : "bg-surface dark:bg-surface-dark hover:bg-surface-2/40 dark:hover:bg-surface-dark-2/30 border-l-4 border-l-transparent"
+                            }">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="relative shrink-0">
+                                <span class="w-10 h-10 rounded-xl border border-border dark:border-border-dark bg-background dark:bg-background-dark text-text dark:text-text-dark text-xs font-bold flex items-center justify-center">
+                                    ${escapeHtml(m.initials)}
+                                </span>
+                                <span class="w-2.5 h-2.5 rounded-full ${dotColor} ring-2 ring-white dark:ring-slate-900 absolute -bottom-0.5 -right-0.5"></span>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-sm text-text dark:text-text-dark truncate">${escapeHtml(m.name)}</span>
+                                    ${m.isYou ? `<span class="font-mono-tabular text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-700 dark:bg-primary text-white">YOU</span>` : ""}
+                                </div>
+                                <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-0.5">${pendingCount} pending ${pendingCount === 1 ? "share" : "shares"}</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 shrink-0">
+                            <div class="text-right">
+                                <p class="font-mono-tabular text-sm font-bold ${isCleared ? "text-primary-700 dark:text-primary-light" : "text-warning-dark dark:text-warning-light"}">
+                                    ${fmt(m.remainingTotal)} <span class="text-[11px] font-normal text-text-muted">MMK</span>
+                                </p>
+                                <span class="text-[11px] text-text-muted dark:text-text-dark-muted">${isCleared ? "Cleared" : "Owed"}</span>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-text-muted"></i>
+                        </div>
+                    </button>
+                `);
+            });
+
+            const active = members.find(m => m.userId === selectedUserId) || members[0];
+            const activePending = active.shares.filter(s => !s.settled);
+
+            const itemsHtml = active.shares.map(s => `
+                <div class="px-5 py-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <a href="/Expenses/Details/${s.expenseId}" class="text-sm font-semibold hover:text-primary-700 dark:hover:text-primary-light ${s.settled ? "line-through text-text-muted" : "text-text dark:text-text-dark"} truncate">${escapeHtml(s.title)}</a>
+                            <span class="text-[11px] px-1.5 py-0.5 rounded bg-surface-2 dark:bg-surface-dark-2 border border-border dark:border-border-dark text-text-secondary dark:text-text-dark-secondary">${escapeHtml(s.category)}</span>
+                        </div>
+                        <p class="text-xs text-text-secondary dark:text-text-dark-secondary mt-0.5">Paid by ${escapeHtml(s.paidBy)} &bull; ${escapeHtml(s.date)}</p>
+                    </div>
+
+                    <div class="flex items-center gap-3 shrink-0">
+                        <span class="font-mono-tabular text-sm font-bold ${s.settled ? "line-through text-text-muted" : "text-text dark:text-text-dark"}">
+                            ${fmt(s.amount)} MMK
+                        </span>
+                        ${
+                            s.settled
+                                ? `<span class="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 dark:text-primary-light px-2 py-1"><i data-lucide="check" class="w-3.5 h-3.5"></i> Paid</span>`
+                                : s.canSettle
+                                    ? `<button type="button" data-record-id="${s.recordId}" class="js-settle-share px-3 py-1.5 min-h-[36px] rounded-lg bg-primary-700 hover:bg-primary-800 dark:bg-primary dark:hover:bg-primary-600 text-white text-xs font-semibold motion-safe:active:scale-[0.96] transition-[background-color,transform] duration-150">Settle</button>`
+                                    : `<span class="font-mono-tabular text-[11px] font-semibold px-2 py-1 rounded bg-warning/10 text-warning-dark dark:text-warning-light">Owed</span>`
+                        }
+                    </div>
+                </div>
+            `).join("");
+
+            const footerHtml = activePending.length === 0
+                ? `<div class="p-4 bg-primary-50/60 dark:bg-primary-900/20 border-t border-primary-200 dark:border-primary-800 text-center text-xs font-semibold text-primary-800 dark:text-primary-light">
+                       All shares for ${escapeHtml(active.name)} are settled.
+                   </div>`
+                : `<div class="p-4 bg-surface-2/40 dark:bg-surface-dark-2/30 border-t border-border dark:border-border-dark flex items-center justify-between text-xs text-text-secondary dark:text-text-dark-secondary">
+                       <span>${activePending.length} remaining share${activePending.length > 1 ? "s" : ""}</span>
+                       <span class="font-mono-tabular font-bold text-warning-dark dark:text-warning-light">${fmt(active.remainingTotal)} MMK due</span>
+                   </div>`;
+
+            $("#statement-inspector").html(`
+                <div class="px-5 py-4 border-b border-border dark:border-border-dark flex items-center justify-between bg-surface-2/40 dark:bg-surface-dark-2/30">
+                    <div>
+                        <span class="font-mono-tabular text-[10px] font-bold uppercase tracking-wider text-text-muted dark:text-text-dark-muted">Member Statement</span>
+                        <h3 class="text-base font-extrabold text-text dark:text-text-dark mt-0.5">${escapeHtml(active.name)}</h3>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[11px] text-text-secondary dark:text-text-dark-secondary block">Balance Due</span>
+                        <span class="font-mono-tabular text-base font-bold ${active.remainingTotal > 0 ? "text-warning-dark dark:text-warning-light" : "text-primary-700 dark:text-primary-light"}">${fmt(active.remainingTotal)} MMK</span>
+                    </div>
+                </div>
+                <div class="divide-y divide-border dark:divide-border-dark max-h-[420px] overflow-y-auto">
+                    ${itemsHtml}
+                </div>
+                ${footerHtml}
+            `);
+
+            if (window.lucide) window.lucide.createIcons();
+        }
+
+        $(document).on("click", ".select-member-row", function () {
+            selectedUserId = parseInt($(this).data("uid"), 10);
+            renderDirectoryAndInspector();
+        });
+
+        $(document).on("click", ".js-settle-share", async function () {
+            const $btn = $(this);
+            const recordId = parseInt($btn.data("record-id"), 10);
+            $btn.prop("disabled", true).text("Settling…");
+            try {
+                await api.settleShare(recordId, LIST_ID, GROUP_ID);
+                if (window.showToast) window.showToast("Share settled!", "success");
+                location.reload();
+            } catch (e) {
+                if (window.showToast) window.showToast(e.response?.data?.message ?? "Failed to settle.", "error");
+                $btn.prop("disabled", false).text("Settle");
+            }
+        });
+
+        renderProportionalBar();
+        renderDirectoryAndInspector();
+
+        window._signalRConfig = { groupId: GROUP_ID, listId: LIST_ID, currentUserId: @currentUserId };
+        if (typeof window.joinSignalRListGroup === 'function') {
+            window.joinSignalRListGroup(GROUP_ID, LIST_ID);
+        }
         $(window).on('expense:settled', function () {
             location.reload();
         });

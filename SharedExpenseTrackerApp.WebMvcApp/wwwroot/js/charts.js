@@ -9,13 +9,20 @@ function initExpenseChart(elementId, paidAmount, unpaidAmount) {
     if (!el || typeof ApexCharts === 'undefined') return;
 
     const total = paidAmount + unpaidAmount;
+    const isDark = document.documentElement.classList.contains('dark');
+    const labelColor = isDark ? '#94A3B8' : '#64748B';
+    const valueColor = isDark ? '#F8FAFC' : '#0F172A';
 
     const options = {
         chart: {
             type: 'donut',
             height: 300,
             fontFamily: 'Inter, sans-serif',
+            background: 'transparent',
             animations: { enabled: true, speed: 600 }
+        },
+        theme: {
+            mode: isDark ? 'dark' : 'light'
         },
         series: [paidAmount, unpaidAmount],
         labels: ['Paid', 'Unpaid'],
@@ -24,7 +31,7 @@ function initExpenseChart(elementId, paidAmount, unpaidAmount) {
             position: 'bottom',
             fontFamily: 'Inter, sans-serif',
             fontSize: '13px',
-            labels: { colors: '#64748b' }
+            labels: { colors: labelColor }
         },
         dataLabels: {
             enabled: false
@@ -39,14 +46,14 @@ function initExpenseChart(elementId, paidAmount, unpaidAmount) {
                             show: true,
                             fontSize: '13px',
                             fontFamily: 'Inter, sans-serif',
-                            color: '#64748b'
+                            color: labelColor
                         },
                         value: {
                             show: true,
                             fontSize: '24px',
                             fontFamily: 'Inter, sans-serif',
                             fontWeight: '700',
-                            color: '#0f172a',
+                            color: valueColor,
                             formatter: (val) => {
                                 const num = parseFloat(val);
                                 if (isNaN(num) || total === 0) return '0%';
@@ -56,7 +63,7 @@ function initExpenseChart(elementId, paidAmount, unpaidAmount) {
                         total: {
                             show: true,
                             label: 'Settled',
-                            color: '#64748b',
+                            color: labelColor,
                             fontSize: '13px',
                             fontFamily: 'Inter, sans-serif',
                             formatter: () => {
@@ -69,6 +76,7 @@ function initExpenseChart(elementId, paidAmount, unpaidAmount) {
             }
         },
         tooltip: {
+            theme: isDark ? 'dark' : 'light',
             y: {
                 formatter: (val) => {
                     const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
@@ -81,6 +89,27 @@ function initExpenseChart(elementId, paidAmount, unpaidAmount) {
 
     const chart = new ApexCharts(el, options);
     chart.render();
+
+    $(document).off('themeChanged.expenseChart').on('themeChanged.expenseChart', function (_e, darkNow) {
+        const nextLabel = darkNow ? '#94A3B8' : '#64748B';
+        const nextValue = darkNow ? '#F8FAFC' : '#0F172A';
+        chart.updateOptions({
+            theme: { mode: darkNow ? 'dark' : 'light' },
+            legend: { labels: { colors: nextLabel } },
+            tooltip: { theme: darkNow ? 'dark' : 'light' },
+            plotOptions: {
+                pie: {
+                    donut: {
+                        labels: {
+                            name: { color: nextLabel },
+                            value: { color: nextValue },
+                            total: { color: nextLabel }
+                        }
+                    }
+                }
+            }
+        });
+    });
 
     return chart;
 }
