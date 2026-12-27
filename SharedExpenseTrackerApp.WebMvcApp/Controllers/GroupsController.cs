@@ -1,28 +1,26 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.SignalR;
 using SharedExpenseTrackerApp.Domain.Features.Group;
 using SharedExpenseTrackerApp.Domain.Models.Group;
 using SharedExpenseTrackerApp.WebMvcApp.Filters;
 using SharedExpenseTrackerApp.WebMvcApp.Helpers;
-using SharedExpenseTrackerApp.WebMvcApp.Hubs;
 
 namespace SharedExpenseTrackerApp.WebMvcApp.Controllers;
 
 [RequireLogin]
 public class GroupsController : Controller
 {
-    private readonly IGroupService _groupService;
+    private readonly IGroupService groupService;
 
     public GroupsController(IGroupService groupService)
     {
-        _groupService = groupService;
+        this.groupService = groupService;
     }
 
     private long CurrentUserId => HttpContext.Session.GetUserId()!.Value;
 
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(CancellationToken ct)
     {
-        var result = await _groupService.GetUserGroupsAsync(CurrentUserId);
+        var result = await groupService.GetUserGroupsAsync(CurrentUserId, ct);
 
         ViewData["Title"] = "My Groups";
         ViewData["FullName"] = HttpContext.Session.GetFullName();
@@ -41,18 +39,17 @@ public class GroupsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(string name)
+    public async Task<IActionResult> Create(string name, CancellationToken ct)
     {
-        var result = await _groupService.CreateGroupAsync(CurrentUserId, new CreateGroupReqModel { Name = name });
-
-        if (!result.IsSuccess)
+        var result = await groupService.CreateGroupAsync(CurrentUserId, new CreateGroupReqModel { Name = name }, ct);
+        if (!result.IsSuccess || result.Data is null)
         {
             ViewData["Error"] = result.Message;
             ViewData["Name"] = name;
             return View();
         }
 
-        return RedirectToAction("Create", "Lists", new { groupId = result.Data!.Id, isFirst = true });
+        return RedirectToAction("Create", "Lists", new { groupId = result.Data.Id, isFirst = true });
     }
 
     public IActionResult Join()
@@ -64,10 +61,9 @@ public class GroupsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Join(string shareCode)
+    public async Task<IActionResult> Join(string shareCode, CancellationToken ct)
     {
-        var result = await _groupService.JoinGroupAsync(CurrentUserId, new JoinGroupReqModel { ShareCode = shareCode });
-
+        var result = await groupService.JoinGroupAsync(CurrentUserId, new JoinGroupReqModel { ShareCode = shareCode }, ct);
         if (!result.IsSuccess)
         {
             ViewData["Error"] = result.Message;
@@ -78,37 +74,36 @@ public class GroupsController : Controller
         return RedirectToAction("Index");
     }
 
-    public async Task<IActionResult> Details(long id)
+    public async Task<IActionResult> Details(long id, CancellationToken ct)
     {
-        var result = await _groupService.GetGroupDetailAsync(id, CurrentUserId);
-
-        if (!result.IsSuccess)
+        var result = await groupService.GetGroupDetailAsync(id, CurrentUserId, ct);
+        if (!result.IsSuccess || result.Data is null)
         {
             ViewData["Error"] = result.Message;
             return RedirectToAction("Index");
         }
 
-        ViewData["Title"] = result.Data!.Name;
+        var group = result.Data;
+        ViewData["Title"] = group.Name;
         ViewData["FullName"] = HttpContext.Session.GetFullName();
         ViewData["CurrentUserId"] = CurrentUserId;
-        ViewData["Group"] = result.Data;
-        ViewData["GroupId"] = result.Data.Id;
-        ViewData["GroupName"] = result.Data.Name;
-        ViewData["ShareCode"] = result.Data.ShareCode;
-        ViewData["Members"] = result.Data.Members;
-        ViewData["IsCreator"] = result.Data.CreatedUserId == CurrentUserId;
+        ViewData["Group"] = group;
+        ViewData["GroupId"] = group.Id;
+        ViewData["GroupName"] = group.Name;
+        ViewData["ShareCode"] = group.ShareCode;
+        ViewData["Members"] = group.Members;
+        ViewData["IsCreator"] = group.CreatedUserId == CurrentUserId;
 
         return View();
     }
 
     [HttpGet]
-    public async Task<IActionResult> Members([FromQuery] long groupId)
+    public async Task<IActionResult> Members([FromQuery] long groupId, CancellationToken ct)
     {
         if (groupId <= 0)
             return BadRequest(new { message = "Invalid group ID." });
 
-        var result = await _groupService.GetGroupMembersAsync(groupId, CurrentUserId);
-
+        var result = await groupService.GetGroupMembersAsync(groupId, CurrentUserId, ct);
         if (!result.IsSuccess)
             return BadRequest(new { message = result.Message });
 

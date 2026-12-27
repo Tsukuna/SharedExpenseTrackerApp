@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using SharedExpenseTrackerApp.Domain.Features.Expense;
 using SharedExpenseTrackerApp.Domain.Models.Expense;
 using SharedExpenseTrackerApp.Domain.Shared;
-using System.Security.Claims;
 
 namespace SharedExpenseTrackerApp.WebApi.Controllers;
 
@@ -11,49 +10,50 @@ namespace SharedExpenseTrackerApp.WebApi.Controllers;
 [Authorize]
 public class ExpensesController : BaseController
 {
-    private readonly IExpenseService _expenseService;
+    private readonly IExpenseService expenseService;
 
     public ExpensesController(IExpenseService expenseService)
     {
-        _expenseService = expenseService;
+        this.expenseService = expenseService;
     }
 
-    private long GetUserId() =>
-        long.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-    /// <summary>Add a shared expense to a list. Auto-calculates equal shares and generates share records.</summary>
     [HttpPost("lists/{listId}/expenses")]
     public async Task<IActionResult> AddExpense(long listId, [FromBody] CreateSharedExpenseReqModel request, CancellationToken ct)
     {
-        var result = await _expenseService.AddSharedExpenseAsync(listId, GetUserId(), request, ct);
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        var result = await expenseService.AddSharedExpenseAsync(listId, userId, request, ct);
         return Execute(result);
     }
 
-    /// <summary>Get all shared expenses in a list (with share records per participant).</summary>
     [HttpGet("lists/{listId}/expenses")]
     public async Task<IActionResult> GetExpenses(long listId, CancellationToken ct)
     {
-        var result = await _expenseService.GetExpensesByListAsync(listId, GetUserId(), ct);
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        var result = await expenseService.GetExpensesByListAsync(listId, userId, ct);
         return Execute(result);
     }
 
-    /// <summary>
-    /// Confirm cash settlement for a share record.
-    /// Only the original payer or group admin can confirm.
-    /// Changes status: REMAINING → SETTLED.
-    /// </summary>
     [HttpPatch("share-records/{shareRecordId}/settle")]
     public async Task<IActionResult> SettleShare(long shareRecordId, CancellationToken ct)
     {
-        var result = await _expenseService.SettleShareAsync(shareRecordId, GetUserId(), ct);
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        var result = await expenseService.SettleShareAsync(shareRecordId, userId, ct);
         return Execute(result);
     }
 
-    /// <summary>Get expense summary (total amounts, remaining shares) for a list.</summary>
     [HttpGet("lists/{listId}/expenses/summary")]
     public async Task<IActionResult> GetSummary(long listId, CancellationToken ct)
     {
-        var result = await _expenseService.GetSummaryAsync(listId, GetUserId(), ct);
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        var result = await expenseService.GetSummaryAsync(listId, userId, ct);
         return Execute(result);
     }
 }

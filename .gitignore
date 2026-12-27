@@ -368,3 +368,5 @@ FodyWeavers.xsd
 
 # Spec-kit
 .specify
+
+graphify-out

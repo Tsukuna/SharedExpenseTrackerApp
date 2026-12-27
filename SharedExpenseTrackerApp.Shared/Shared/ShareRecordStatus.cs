@@ -1,18 +1,18 @@
-namespace SharedExpenseTrackerApp.Domain.Shared
+namespace SharedExpenseTrackerApp.Domain.Shared;
+
+/// <summary>
+/// String constants for the Status column in TblShareRecord.
+/// Kept as strings to stay compatible with the database column type.
+/// </summary>
+public static class ShareRecordStatus
 {
-    /// <summary>
-    /// String constants for the Status column in TblShareRecord.
-    /// Kept as strings to stay compatible with the database column type.
-    /// </summary>
-    public static class ShareRecordStatus
-    {
-        /// <summary>The payer's own share — already covered when they paid upfront.</summary>
-        public const string Paid = "Paid";
+    public const string Paid = "Paid";
+    public const string Remaining = "Remaining";
+    public const string Settled = "Settled";
 
-        /// <summary>A participant who still owes their share.</summary>
-        public const string Remaining = "Remaining";
+    public static bool IsRemaining(string? status) =>
+        string.Equals(status, Remaining, StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>A participant who has settled (paid back) their share.</summary>
-        public const string Settled = "Settled";
-    }
+    public static bool IsSettled(string? status) =>
+        string.Equals(status, Settled, StringComparison.OrdinalIgnoreCase);
 }

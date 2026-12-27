@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SharedExpenseTrackerApp.Database.AppDbContextModels;
+using SharedExpenseTrackerApp.Database.DataStore;
 using SharedExpenseTrackerApp.Domain.Models.Expense;
 using SharedExpenseTrackerApp.Domain.Models.ExpenseList;
 using SharedExpenseTrackerApp.Domain.Shared;
@@ -8,52 +9,47 @@ namespace SharedExpenseTrackerApp.Domain.Features.ExpenseList;
 
 public class ExpenseListService : IExpenseListService
 {
-    private readonly AppDbContext _dbContext;
+    private readonly IAppDataStore dataStore;
+    private readonly ILogger<ExpenseListService> logger;
 
-    public ExpenseListService(AppDbContext dbContext)
+    public ExpenseListService(IAppDataStore dataStore, ILogger<ExpenseListService> logger)
     {
-        _dbContext = dbContext;
+        this.dataStore = dataStore;
+        this.logger = logger;
     }
 
     public async Task<Result<ExpenseListRespModel>> CreateExpenseListAsync(
         long groupId, long userId, CreateExpenseListReqModel request, CancellationToken ct = default)
     {
+        if (request is null || string.IsNullOrWhiteSpace(request.Name))
+            return Result<ExpenseListRespModel>.ValidationError("List name is required.");
+
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Name))
-                return Result<ExpenseListRespModel>.ValidationError("List name is required.");
-
-            var isMember = await _dbContext.TblGroupMembers
-                .AsNoTracking()
-                .AnyAsync(m => m.GroupId == groupId && m.UserId == userId, ct);
-
-            if (!isMember)
+            if (!await dataStore.IsGroupMemberAsync(groupId, userId, ct))
                 return Result<ExpenseListRespModel>.ValidationError("You are not a member of this group.");
 
-            // First list in the group becomes the default/primary list
-            var existingCount = await _dbContext.TblExpenseLists
-                .AsNoTracking()
-                .CountAsync(e => e.GroupId == groupId, ct);
+            var existingCount = await dataStore.CountGroupListsAsync(groupId, ct);
 
-            var isDefault = existingCount == 0;
-
-            var list = new TblExpenseList
+            var list = await dataStore.AddExpenseListAsync(new TblExpenseList
             {
-                GroupId       = groupId,
-                Name          = request.Name,
-                IsDefault     = isDefault,
+                GroupId = groupId,
+                Name = request.Name,
+                IsDefault = existingCount == 0,
                 CreatedUserId = userId,
-                CreatedAt     = DateTime.UtcNow
-            };
-
-            _dbContext.TblExpenseLists.Add(list);
-            await _dbContext.SaveChangesAsync(ct);
+                CreatedAt = DateTime.UtcNow
+            }, ct);
 
             return Result<ExpenseListRespModel>.Success(MapToRespModel(list), "Expense list created successfully.");
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            return Result<ExpenseListRespModel>.SystemError($"An error occurred: {ex.Message}");
+            logger.LogError(ex, "CreateExpenseListAsync failed unexpectedly for GroupId {GroupId}, UserId {UserId}.", groupId, userId);
+            return Result<ExpenseListRespModel>.SystemError("An unexpected error occurred while creating the expense list.");
         }
     }
 
@@ -62,34 +58,20 @@ public class ExpenseListService : IExpenseListService
     {
         try
         {
-            var isMember = await _dbContext.TblGroupMembers
-                .AsNoTracking()
-                .AnyAsync(m => m.GroupId == groupId && m.UserId == userId, ct);
-
-            if (!isMember)
+            if (!await dataStore.IsGroupMemberAsync(groupId, userId, ct))
                 return Result<List<ExpenseListRespModel>>.ValidationError("You are not a member of this group.");
 
-            var lists = await _dbContext.TblExpenseLists
-                .AsNoTracking()
-                .Where(e => e.GroupId == groupId)
-                .OrderByDescending(e => e.IsDefault)
-                .ThenBy(e => e.CreatedAt)
-                .Select(e => new ExpenseListRespModel
-                {
-                    Id            = e.Id,
-                    GroupId       = e.GroupId,
-                    Name          = e.Name,
-                    IsDefault     = e.IsDefault,
-                    CreatedUserId = e.CreatedUserId,
-                    CreatedAt     = e.CreatedAt
-                })
-                .ToListAsync(ct);
-
-            return Result<List<ExpenseListRespModel>>.Success(lists);
+            var lists = await dataStore.GetGroupListsAsync(groupId, ct);
+            return Result<List<ExpenseListRespModel>>.Success(lists.Select(MapToRespModel).ToList());
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            return Result<List<ExpenseListRespModel>>.SystemError($"An error occurred: {ex.Message}");
+            logger.LogError(ex, "GetGroupListsAsync failed unexpectedly for GroupId {GroupId}, UserId {UserId}.", groupId, userId);
+            return Result<List<ExpenseListRespModel>>.SystemError("An unexpected error occurred while loading expense lists.");
         }
     }
 
@@ -98,106 +80,97 @@ public class ExpenseListService : IExpenseListService
     {
         try
         {
-            var list = await _dbContext.TblExpenseLists
-                .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Id == listId, ct);
-
+            var list = await dataStore.GetExpenseListByIdAsync(listId, ct);
             if (list is null)
                 return Result<ExpenseListDetailRespModel>.NotFound("Expense list not found.");
 
-            var isMember = await _dbContext.TblGroupMembers
-                .AsNoTracking()
-                .AnyAsync(m => m.GroupId == list.GroupId && m.UserId == userId, ct);
-
-            if (!isMember)
+            if (!await dataStore.IsGroupMemberAsync(list.GroupId, userId, ct))
                 return Result<ExpenseListDetailRespModel>.ValidationError("You are not a member of this group.");
 
-            var expenses = await _dbContext.TblSharedExpenses
-                .AsNoTracking()
-                .Include(e => e.PaidByUser)
-                .Include(e => e.TblShareRecords)
-                    .ThenInclude(r => r.User)
-                .Where(e => e.ExpenseListId == listId)
-                .OrderByDescending(e => e.CreatedAt)
-                .ToListAsync(ct);
+            var expenses = await dataStore.GetExpensesByListAsync(listId, ct);
 
             var detail = new ExpenseListDetailRespModel
             {
-                Id            = list.Id,
-                GroupId       = list.GroupId,
-                Name          = list.Name,
-                IsDefault     = list.IsDefault,
+                Id = list.Id,
+                GroupId = list.GroupId,
+                Name = list.Name,
+                IsDefault = list.IsDefault,
                 CreatedUserId = list.CreatedUserId,
-                CreatedAt     = list.CreatedAt,
-                Expenses      = expenses.Select(e => new SharedExpenseRespModel
+                CreatedAt = list.CreatedAt,
+                Expenses = expenses.Select(e => new SharedExpenseRespModel
                 {
-                    Id                    = e.Id,
-                    ExpenseListId         = e.ExpenseListId,
-                    Name                  = e.Name,
-                    Description           = e.Description,
-                    Amount                = e.Amount,
-                    SharePerPerson        = e.SharePerPerson,
-                    PaidByUserId          = e.PaidByUserId,
-                    PaidByUserName        = e.PaidByUser.FullName,
+                    Id = e.Id,
+                    ExpenseListId = e.ExpenseListId,
+                    Name = e.Name,
+                    Description = e.Description,
+                    Amount = e.Amount,
+                    SharePerPerson = e.SharePerPerson,
+                    PaidByUserId = e.PaidByUserId,
+                    PaidByUserName = e.PaidByUser.FullName,
                     ExcludePayerFromShare = e.ExcludePayerFromShare,
-                    CreatedUserId         = e.CreatedUserId,
-                    CreatedAt             = e.CreatedAt,
-                    UpdatedAt             = e.UpdatedAt,
-                    ShareRecords          = e.TblShareRecords.Select(r => new ShareRecordRespModel
+                    CreatedUserId = e.CreatedUserId,
+                    CreatedAt = e.CreatedAt,
+                    UpdatedAt = e.UpdatedAt,
+                    ShareRecords = e.TblShareRecords.Select(r => new ShareRecordRespModel
                     {
-                        Id              = r.Id,
+                        Id = r.Id,
                         SharedExpenseId = r.SharedExpenseId,
-                        UserId          = r.UserId,
-                        UserFullName    = r.User.FullName,
-                        Amount          = r.Amount,
-                        IsPaidFirst     = r.IsPaidFirst,
-                        Status          = r.Status,
-                        CreatedAt       = r.CreatedAt,
-                        SettledAt       = r.SettledAt
+                        UserId = r.UserId,
+                        UserFullName = r.User.FullName,
+                        Amount = r.Amount,
+                        IsPaidFirst = r.IsPaidFirst,
+                        Status = r.Status,
+                        CreatedAt = r.CreatedAt,
+                        SettledAt = r.SettledAt
                     }).ToList()
                 }).ToList()
             };
 
             return Result<ExpenseListDetailRespModel>.Success(detail);
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            return Result<ExpenseListDetailRespModel>.SystemError($"An error occurred: {ex.Message}");
+            logger.LogError(ex, "GetExpenseListByIdAsync failed unexpectedly for ListId {ListId}, UserId {UserId}.", listId, userId);
+            return Result<ExpenseListDetailRespModel>.SystemError("An unexpected error occurred while loading the expense list.");
         }
     }
 
     public async Task<Result<ExpenseListRespModel>> UpdateExpenseListAsync(
         long listId, long userId, UpdateExpenseListReqModel request, CancellationToken ct = default)
     {
+        if (request is null || string.IsNullOrWhiteSpace(request.Name))
+            return Result<ExpenseListRespModel>.ValidationError("List name is required.");
+
         try
         {
-            if (string.IsNullOrWhiteSpace(request.Name))
-                return Result<ExpenseListRespModel>.ValidationError("List name is required.");
-
-            var list = await _dbContext.TblExpenseLists
-                .FirstOrDefaultAsync(e => e.Id == listId, ct);
-
+            var list = await dataStore.GetExpenseListByIdAsync(listId, ct);
             if (list is null)
                 return Result<ExpenseListRespModel>.NotFound("Expense list not found.");
 
-            var isMember = await _dbContext.TblGroupMembers
-                .AsNoTracking()
-                .AnyAsync(m => m.GroupId == list.GroupId && m.UserId == userId, ct);
-
-            if (!isMember)
+            if (!await dataStore.IsGroupMemberAsync(list.GroupId, userId, ct))
                 return Result<ExpenseListRespModel>.ValidationError("You are not a member of this group.");
 
             if (list.CreatedUserId != userId)
                 return Result<ExpenseListRespModel>.ValidationError("Only the creator of this list can edit it.");
 
-            list.Name = request.Name.Trim();
-            await _dbContext.SaveChangesAsync(ct);
+            var updated = await dataStore.UpdateExpenseListNameAsync(listId, request.Name.Trim(), ct);
+            if (updated is null)
+                return Result<ExpenseListRespModel>.NotFound("Expense list not found.");
 
-            return Result<ExpenseListRespModel>.Success(MapToRespModel(list), "Expense list updated successfully.");
+            return Result<ExpenseListRespModel>.Success(MapToRespModel(updated), "Expense list updated successfully.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            return Result<ExpenseListRespModel>.SystemError($"An error occurred: {ex.Message}");
+            logger.LogError(ex, "UpdateExpenseListAsync failed unexpectedly for ListId {ListId}, UserId {UserId}.", listId, userId);
+            return Result<ExpenseListRespModel>.SystemError("An unexpected error occurred while updating the expense list.");
         }
     }
 
@@ -206,68 +179,43 @@ public class ExpenseListService : IExpenseListService
     {
         try
         {
-            var list = await _dbContext.TblExpenseLists
-                .FirstOrDefaultAsync(e => e.Id == listId, ct);
-
+            var list = await dataStore.GetExpenseListByIdAsync(listId, ct);
             if (list is null)
                 return Result<string>.NotFound("Expense list not found.");
 
             if (list.IsDefault)
                 return Result<string>.ValidationError("The default list cannot be deleted.");
 
-            var isMember = await _dbContext.TblGroupMembers
-                .AsNoTracking()
-                .AnyAsync(m => m.GroupId == list.GroupId && m.UserId == userId, ct);
-
-            if (!isMember)
+            if (!await dataStore.IsGroupMemberAsync(list.GroupId, userId, ct))
                 return Result<string>.ValidationError("You are not a member of this group.");
 
             if (list.CreatedUserId != userId)
                 return Result<string>.ValidationError("Only the creator of this list can delete it.");
 
-            // Check if there are any unsettled (Remaining) share records in this list
-            var hasRemainingPayments = await _dbContext.TblShareRecords
-                .AsNoTracking()
-                .AnyAsync(r => r.SharedExpense.ExpenseListId == listId
-                               && (r.Status == ShareRecordStatus.Remaining || r.Status.ToUpper() == "REMAINING"), ct);
-
-            if (hasRemainingPayments)
+            if (await dataStore.HasRemainingShareRecordsAsync(listId, ct))
                 return Result<string>.ValidationError("Cannot delete this list because there are still unsettled remaining payments.");
 
-            // Cleanly remove any related expenses and share records in this list
-            var expenses = await _dbContext.TblSharedExpenses
-                .Where(e => e.ExpenseListId == listId)
-                .Include(e => e.TblShareRecords)
-                .ToListAsync(ct);
-
-            if (expenses.Count > 0)
-            {
-                var shareRecords = expenses.SelectMany(e => e.TblShareRecords).ToList();
-                if (shareRecords.Count > 0)
-                {
-                    _dbContext.TblShareRecords.RemoveRange(shareRecords);
-                }
-                _dbContext.TblSharedExpenses.RemoveRange(expenses);
-            }
-
-            _dbContext.TblExpenseLists.Remove(list);
-            await _dbContext.SaveChangesAsync(ct);
-
+            await dataStore.DeleteExpenseListCascadeAsync(listId, ct);
             return Result<string>.DeleteSuccess("Expense list deleted successfully.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
-            return Result<string>.SystemError($"An error occurred: {ex.Message}");
+            logger.LogError(ex, "DeleteExpenseListAsync failed unexpectedly for ListId {ListId}, UserId {UserId}.", listId, userId);
+            return Result<string>.SystemError("An unexpected error occurred while deleting the expense list.");
         }
     }
 
     private static ExpenseListRespModel MapToRespModel(TblExpenseList list) => new()
     {
-        Id            = list.Id,
-        GroupId       = list.GroupId,
-        Name          = list.Name,
-        IsDefault     = list.IsDefault,
+        Id = list.Id,
+        GroupId = list.GroupId,
+        Name = list.Name,
+        IsDefault = list.IsDefault,
         CreatedUserId = list.CreatedUserId,
-        CreatedAt     = list.CreatedAt
+        CreatedAt = list.CreatedAt
     };
 }

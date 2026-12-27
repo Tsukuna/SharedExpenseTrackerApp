@@ -1,32 +1,27 @@
+using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using SharedExpenseTrackerApp.Database.AppDbContextModels;
+using SharedExpenseTrackerApp.Database.DataStore;
 using SharedExpenseTrackerApp.Domain.Features.Auth;
-using SharedExpenseTrackerApp.Domain.Features.Group;
-using SharedExpenseTrackerApp.Domain.Features.ExpenseList;
 using SharedExpenseTrackerApp.Domain.Features.Expense;
+using SharedExpenseTrackerApp.Domain.Features.ExpenseList;
+using SharedExpenseTrackerApp.Domain.Features.Group;
 using SharedExpenseTrackerApp.Domain.Shared;
-using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// DbContext
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-// DapperService
+builder.Services.AddAppDataStore(builder.Configuration);
 builder.Services.AddScoped(typeof(DapperService<>));
 
-// Feature services
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IExpenseListService, ExpenseListService>();
 builder.Services.AddScoped<IExpenseService, ExpenseService>();
 
-// JWT Authentication
-var jwtKey = builder.Configuration["Jwt:Key"]!;
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("Configuration key 'Jwt:Key' is missing.");
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {

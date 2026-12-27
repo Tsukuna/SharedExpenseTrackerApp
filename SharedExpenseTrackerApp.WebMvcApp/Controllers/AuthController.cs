@@ -1,25 +1,27 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using SharedExpenseTrackerApp.Domain.Features.Auth;
 using SharedExpenseTrackerApp.Domain.Models.Auth;
 using SharedExpenseTrackerApp.WebMvcApp.Helpers;
-using System.Security.Claims;
 
 namespace SharedExpenseTrackerApp.WebMvcApp.Controllers;
 
 public class AuthController : Controller
 {
-    private readonly IAuthService _authService;
+    private const int AuthCookieExpirationDays = 7;
+
+    private readonly IAuthService authService;
 
     public AuthController(IAuthService authService)
     {
-        _authService = authService;
+        this.authService = authService;
     }
 
     public IActionResult Login()
     {
-        if (HttpContext.Session.IsAuthenticated() || User.Identity?.IsAuthenticated == true)
+        if (IsSignedIn())
             return RedirectToAction("Index", "Groups");
 
         return View();
@@ -27,23 +29,20 @@ public class AuthController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(LoginReqModel request)
+    public async Task<IActionResult> Login(LoginReqModel request, CancellationToken ct)
     {
-        var result = await _authService.LoginAsync(request);
-
-        if (!result.IsSuccess)
+        var result = await authService.LoginAsync(request, ct);
+        if (!result.IsSuccess || result.Data is null)
         {
             ViewData["Error"] = result.Message;
             ViewData["PhoneNumber"] = request.PhoneNumber;
             return View();
         }
 
-        // Store session
-        HttpContext.Session.SetUserId(result.Data!.Id);
+        HttpContext.Session.SetUserId(result.Data.Id);
         HttpContext.Session.SetFullName(result.Data.FullName);
         HttpContext.Session.SetPhoneNumber(result.Data.PhoneNumber);
 
-        // Sign in with persistent cookie for app restart persistence
         await SignInUserAsync(result.Data);
 
         return RedirectToAction("Index", "Groups");
@@ -51,7 +50,7 @@ public class AuthController : Controller
 
     public IActionResult Register()
     {
-        if (HttpContext.Session.IsAuthenticated() || User.Identity?.IsAuthenticated == true)
+        if (IsSignedIn())
             return RedirectToAction("Index", "Groups");
 
         return View();
@@ -59,10 +58,9 @@ public class AuthController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(RegisterReqModel request)
+    public async Task<IActionResult> Register(RegisterReqModel request, CancellationToken ct)
     {
-        var result = await _authService.RegisterAsync(request);
-
+        var result = await authService.RegisterAsync(request, ct);
         if (!result.IsSuccess)
         {
             ViewData["Error"] = result.Message;
@@ -77,7 +75,7 @@ public class AuthController : Controller
 
     public IActionResult ForgotPassword()
     {
-        if (HttpContext.Session.IsAuthenticated() || User.Identity?.IsAuthenticated == true)
+        if (IsSignedIn())
             return RedirectToAction("Index", "Groups");
 
         return View();
@@ -85,10 +83,9 @@ public class AuthController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ForgotPassword(ForgotPasswordReqModel request)
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordReqModel request, CancellationToken ct)
     {
-        var result = await _authService.ForgotPasswordAsync(request);
-
+        var result = await authService.ForgotPasswordAsync(request, ct);
         if (!result.IsSuccess)
         {
             ViewData["Error"] = result.Message;
@@ -109,6 +106,9 @@ public class AuthController : Controller
         return RedirectToAction("Login");
     }
 
+    private bool IsSignedIn() =>
+        HttpContext.Session.IsAuthenticated() || User.Identity?.IsAuthenticated == true;
+
     private async Task SignInUserAsync(LoginRespModel user)
     {
         var claims = new List<Claim>
@@ -123,10 +123,9 @@ public class AuthController : Controller
         var authProperties = new AuthenticationProperties
         {
             IsPersistent = true,
-            ExpiresUtc = DateTimeOffset.UtcNow.AddDays(7)
+            ExpiresUtc = DateTimeOffset.UtcNow.AddDays(AuthCookieExpirationDays)
         };
 
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, authProperties);
     }
 }
-

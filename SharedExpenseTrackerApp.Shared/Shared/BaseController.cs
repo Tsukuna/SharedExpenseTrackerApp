@@ -1,27 +1,25 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 
-namespace SharedExpenseTrackerApp.Domain.Shared
+namespace SharedExpenseTrackerApp.Domain.Shared;
+
+public class BaseController : ControllerBase
 {
-    public class BaseController : ControllerBase
+    protected bool TryGetCurrentUserId(out long userId)
     {
-        public IActionResult Execute<T>(Result<T> result)
-        {
-            var responseType = result.GetEnumType();
+        var claimValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return long.TryParse(claimValue, out userId);
+    }
 
-            return responseType switch
-            {
-                EnumResType.Success => Ok(result),
-                EnumResType.ValidationError => BadRequest(result),
-                EnumResType.SystemError => StatusCode(500,result),
-                EnumResType.NotFound => NotFound(result),
-                EnumResType.None => throw new Exception("EnumRespType is none. pls check your logic."),
-                _ => throw new Exception("Out of scope in Execute (BaseController). pls check your logic.")
-            };
-        }
+    public IActionResult Execute<T>(Result<T> result)
+    {
+        return result.GetEnumType() switch
+        {
+            EnumResType.Success => Ok(result),
+            EnumResType.ValidationError => BadRequest(result),
+            EnumResType.SystemError => StatusCode(500, result),
+            EnumResType.NotFound => NotFound(result),
+            _ => throw new InvalidOperationException($"Unsupported result type: {result.GetEnumType()}.")
+        };
     }
 }

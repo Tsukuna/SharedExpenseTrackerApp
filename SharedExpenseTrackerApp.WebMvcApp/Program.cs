@@ -1,27 +1,22 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.EntityFrameworkCore;
-using SharedExpenseTrackerApp.Database.AppDbContextModels;
+using SharedExpenseTrackerApp.Database.DataStore;
 using SharedExpenseTrackerApp.Domain.Features.Auth;
 using SharedExpenseTrackerApp.Domain.Features.Expense;
 using SharedExpenseTrackerApp.Domain.Features.ExpenseList;
 using SharedExpenseTrackerApp.Domain.Features.Group;
 using SharedExpenseTrackerApp.WebMvcApp.Helpers;
 using SharedExpenseTrackerApp.WebMvcApp.Hubs;
-using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ─── EF Core / Database ─────────────────────────────────────────────────────
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddAppDataStore(builder.Configuration);
 
-// ─── Domain Services ────────────────────────────────────────────────────────
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IGroupService, GroupService>();
 builder.Services.AddScoped<IExpenseListService, ExpenseListService>();
 builder.Services.AddScoped<IExpenseService, ExpenseService>();
 
-// ─── Cookie Authentication ──────────────────────────────────────────────────
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -34,7 +29,6 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SameSite = SameSiteMode.Lax;
     });
 
-// ─── Session ────────────────────────────────────────────────────────────────
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
@@ -45,15 +39,11 @@ builder.Services.AddSession(options =>
 });
 builder.Services.AddHttpContextAccessor();
 
-// ─── SignalR ────────────────────────────────────────────────────────────────
 builder.Services.AddSignalR();
-
-// ─── MVC ────────────────────────────────────────────────────────────────────
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
 
-// ─── Pipeline ────────────────────────────────────────────────────────────────
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -67,7 +57,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseSession();
 
-// Restore session from persistent auth cookie across app restarts
+// Restore session from persistent auth cookie across app restarts.
 app.Use(async (context, next) =>
 {
     if (context.User.Identity?.IsAuthenticated == true && !context.Session.IsAuthenticated())
@@ -85,13 +75,10 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// ─── Routes ──────────────────────────────────────────────────────────────────
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
-// ─── SignalR Hub ──────────────────────────────────────────────────────────────
 app.MapHub<ExpenseHub>("/hubs/expense");
 
 app.Run();
-
